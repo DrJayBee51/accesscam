@@ -595,6 +595,73 @@ What remains is the M3 production housing itself, which has not been started —
 still the M1 slot-in prototype. M4 then needs the printable STL, the filter and
 dot instructions, and the bezel range published alongside the software.
 
+#### Candidate successor: an assembled OV9281 camera (from 2026-11-28)
+
+**Why.** The Arducam has three weaknesses: a single-vendor supply, a
+pigtail-and-header USB connection instead of a standard socket, and a 30fps
+ceiling. The OV9281 is a mono global-shutter sensor sold on bare USB boards by
+at least five vendors (Waveshare, Arducam, Innomaker, Spinel, unbranded). Its
+boards advertise 100–120fps, and the sensor responds strongly at 850nm. The
+build is a bought board plus a home-made LED ring, with no custom camera
+electronics. An experienced person does the soldering.
+
+**First board on order: Waveshare OV9281 1MP USB Camera (A)**, about $27,
+25×25mm, USB-C socket plus a 1.0mm 4-pin header, no IR filter, and a 105–120°
+fixed-focus lens.
+
+**Step 1: bench evaluation, before any CAD or soldering.** Run it through the
+existing bring-up tool. It must pass the first two checks, or the next board
+to try is an M12 OV9281 from Innomaker or ELP:
+
+1. **Manual exposure on DirectShow down to −9/−10.** This decides whether
+   tracking works in a lit room, and no listing confirms it. Waveshare's wiki
+   mentions only auto exposure.
+2. **Real fps at 640×480 MJPEG**, measured with the fps counter (the 120fps is
+   only advertised).
+3. **Jitter and marker travel** at seating distance, compared with the M1
+   figures for the Arducam (0.073 × 0.045px, 82.8 × 44.3px).
+4. **What the lens mount is: M12 or M7.** Sources disagree. M12 allows a
+   narrower lens and a stock 850nm filter; M7 makes both harder.
+5. **Physical measurements:** lens barrel diameter and protrusion, mounting
+   holes, 4-pin header pinout, and current draw.
+
+**Step 2: LED ring.** A 30–40mm board with a centre hole around the lens
+barrel. LEDs sit as close to the lens axis as possible, because retroreflective
+tape sends light back toward its source.
+
+- 850nm, ±20° beam (Vishay TSHG6400-class; check the datasheet)
+- Strings of two LEDs with 39Ω each, about 50mA per string, from USB 5V. Three
+  in series leaves too little headroom on USB voltage.
+- Six LEDs is about 150mA, eight is about 200mA. The total with the camera must
+  stay under USB 2.0's 500mA.
+- The LEDs stay on whenever the camera is powered, with no photoresistor. That
+  removes the shroud requirement.
+- Perfboard for the prototype, then a small fabbed PCB.
+
+**Step 3: wiring.** A USB-C breakout in the housing feeds the camera's 4-pin
+header and the ring from one standard socket. The breakout needs **5.1kΩ
+pull-downs on CC**, or a C-to-C cable supplies no power.
+
+**Step 4: housing features this camera needs.**
+- An opaque baffle tube around the lens, standing just proud of the LED tips,
+  so sideways LED glow can't flood the image
+- The 850nm filter inside that baffle, never one sheet over both lens and LEDs
+- A captive USB-C breakout in place of the pigtail strain relief
+
+**Software changes, small but real.**
+- `camera.py` and the first-run picker identify the IR camera by its granting
+  1920×1080 (`DeviceInfo` `width >= 1920`). An OV9281 tops out at 1280×800, so
+  that heuristic and its wording in `first_run.py` must change.
+- The `fps` default is 30. Before relying on 100+fps, check every per-frame
+  tuning value: `max_jump`, `max_step`, the One Euro cutoffs and the
+  acceleration curve.
+
+**Open decision for John.** If the OV9281 passes Step 1, the M3 production
+housing should be dimensioned around it rather than the Arducam. Starting the
+production housing before the evaluation finishes risks doing it twice. The
+Arducam remains the shipping camera until the OV9281 earns the switch with real
+use, the same bar the Arducam had to clear.
+
 ### M5 — v2 features
 Dwell clicking (dwell time, click type, visual countdown), calibration wizard,
 optional gravity/precision mode near targets. (Configurable hotkeys were pulled forward to M3 on 2026-08-21.) (Basic
@@ -673,7 +740,7 @@ Quartz event mouse backend, camera permission handling, notarized .app bundle.
 
 | Risk | Impact | Mitigation |
 |---|---|---|
-| 30fps camera ceiling (OV2710) | Less smooth than SmartNav's ~100Hz | One Euro filter tuned per-user; run at 640×480 MJPEG for lowest latency; document upgrade path (Arducam OV9281 global-shutter, 120fps, ~$40 — software is camera-agnostic via UVC) |
+| 30fps camera ceiling (OV2710) | Less smooth than SmartNav's ~100Hz | One Euro filter tuned per-user; run at 640×480 MJPEG for lowest latency; upgrade path being evaluated: an assembled OV9281 global-shutter camera, see M4 "Candidate successor" |
 | Auto IR-cut engages in lit rooms, blocking IR | Tracking dies in daylight | Housing shrouds the photoresistor to force night mode (see HARDWARE.md) |
 | Bright room objects (windows, lamps) rival the dot | False tracking | Short exposure + optional 850nm IR-pass filter; blob size/shape filtering; track nearest-to-last-position |
 | Python 3.14 wheel availability (OpenCV/PySide6) | Setup friction | Pin to Python 3.12 in the venv if 3.14 wheels lag; `requires-python >=3.11` keeps options open |
