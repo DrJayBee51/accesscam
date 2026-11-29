@@ -24,7 +24,7 @@ The two modules have different footprints and their own mount bases, so a bare
 | --- | --- | --- |
 | Mock camera | `MockCamera_Arducam` | `MockCamera_ELP` |
 | Housing | `CameraHousing_Arducam` | — |
-| Mount base | `MonitorMountBase_Arducam` | `MonitorMountBase_ELP` |
+| Mount base | `MonitorMountBase_Arducam`, `MonitorMountBase2_Arducam` | `MonitorMountBase_ELP` |
 | Assembly | `CameraHousingAssembly_Arducam` | `CameraHousingAssembly_ELP` |
 
 Renamed 2026-09-07. Before that the Arducam parts carried no suffix and
@@ -32,6 +32,11 @@ Renamed 2026-09-07. Before that the Arducam parts carried no suffix and
 before that date. Commits before 2026-09-10 also carry a second housing piece,
 `CameraHousing2_Arducam` (`HousingBottom` before the rename); the one-piece
 housing replaced it.
+
+`MonitorMountBase2_Arducam` (added 2026-11-28) is an alternative base for a
+different monitor, not a replacement: both are current. It is 50.8 × 43.5 ×
+32.3mm against the original's 50.8 × 39.4 × 35.6mm, and like the original it is
+modelled in inches.
 
 ## Rules
 
