@@ -203,6 +203,9 @@ class EngineStatus:
     tracking: bool = False
     paused: bool = True
     position: tuple[float, float] | None = None
+    # The blob being tracked, for the preview's readout. Only meaningful
+    # while tracking is true.
+    marker: TrackResult | None = None
     peak_demand: float = 0.0
     clipped: int = 0
     steps: int = 0
@@ -269,6 +272,7 @@ class Engine:
         self._lost = 0
         self._tracking = False
         self._position: tuple[float, float] | None = None
+        self._marker: TrackResult | None = None
         self._frame: np.ndarray | None = None
         self._stats = _TrackingStats(time.monotonic())
         self._recording: _Recording | None = None
@@ -314,6 +318,7 @@ class Engine:
                 tracking=self._tracking,
                 paused=self.pause.paused,
                 position=self._position,
+                marker=self._marker,
                 peak_demand=self.mapper.peak_demand,
                 clipped=self.mapper.clipped,
                 steps=self.mapper.steps,
@@ -431,6 +436,7 @@ class Engine:
                 self._lost += 1
             self._tracking = result.found
             self._position = position
+            self._marker = result
             self._frame = frame
 
         # The peak is only worth its full-frame scan when there is no marker.

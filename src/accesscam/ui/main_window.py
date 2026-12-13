@@ -52,6 +52,7 @@ from accesscam.config import Config, config_path
 from accesscam.engine import Engine
 from accesscam.health import Health
 from accesscam.log import log
+from accesscam.tracker import TrackResult
 from accesscam.ui.controls import Tuner
 from accesscam.ui.curve import CurveWidget
 from accesscam.ui.help import HelpButton
@@ -402,6 +403,11 @@ class MainWindow(QMainWindow):
         # the middle of the controls rather than clinging to the heading.
         preview_layout.addStretch(1)
         preview_layout.addWidget(self.preview, 0, Qt.AlignmentFlag.AlignHCenter)
+        self.marker_readout = QLabel()
+        self.marker_readout.setObjectName("tunerName")
+        self.marker_readout.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self._show_marker(None)
+        preview_layout.addWidget(self.marker_readout)
         preview_layout.addStretch(1)
 
         controls = self._scrolling(
@@ -1193,8 +1199,21 @@ class MainWindow(QMainWindow):
                 status.tracking,
                 self.config.roi(),
             )
+            self._show_marker(status.marker)
             if self.tabs.currentIndex() == 1:
                 self.curve.set_live_speed(self._speed if status.tracking else None)
+
+    def _show_marker(self, marker: TrackResult | None) -> None:
+        """Brightness, area and roundness of the tracked blob, under the preview."""
+        if marker is None or not marker.found:
+            reason = f"  ({marker.miss})" if marker is not None and marker.miss else ""
+            self.marker_readout.setText(f"No marker{reason}")
+            return
+        self.marker_readout.setText(
+            f"Brightness {marker.brightness:.0f}    "
+            f"Area {marker.area:.0f} px    "
+            f"Roundness {marker.circularity:.2f}"
+        )
 
     def _update_speed(self, position: tuple[float, float] | None) -> None:
         """Marker speed for the curve's live marker.

@@ -21,6 +21,7 @@ def test_finds_dot_near_true_centre():
     assert result.x == pytest.approx(160.0, abs=1.0)
     assert result.y == pytest.approx(120.0, abs=1.0)
     assert result.area > 0
+    assert result.circularity > 0.8
 
 
 def test_reports_not_found_on_dark_frame():

@@ -43,6 +43,7 @@ class TrackResult:
     y: float = 0.0
     area: float = 0.0
     brightness: float = 0.0
+    circularity: float = 0.0
     contour: np.ndarray | None = None
     # Why nothing was found, judged by the largest blob that was rejected:
     # "dark" when nothing cleared the threshold at all, otherwise the filter
@@ -124,6 +125,7 @@ class DotTracker:
             y=y,
             area=chosen.area,
             brightness=chosen.brightness,
+            circularity=_circularity(chosen.contour, chosen.area),
             contour=chosen.contour,
         )
 
