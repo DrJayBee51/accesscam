@@ -403,11 +403,24 @@ class MainWindow(QMainWindow):
         # the middle of the controls rather than clinging to the heading.
         preview_layout.addStretch(1)
         preview_layout.addWidget(self.preview, 0, Qt.AlignmentFlag.AlignHCenter)
-        self.marker_readout = QLabel()
-        self.marker_readout.setObjectName("tunerName")
-        self.marker_readout.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        # Fixed-width values in a monospace font, so nothing shifts sideways
+        # as the numbers change from frame to frame.
+        readout = QHBoxLayout()
+        readout.setSpacing(6)
+        readout.addStretch(1)
+        self._marker_values: list[QLabel] = []
+        for name in ("Brightness", "Area", "Roundness"):
+            label = QLabel(name)
+            label.setObjectName("tunerName")
+            value = QLabel()
+            value.setObjectName("tunerValue")
+            readout.addWidget(label)
+            readout.addWidget(value)
+            readout.addSpacing(18)
+            self._marker_values.append(value)
+        readout.addStretch(1)
         self._show_marker(None)
-        preview_layout.addWidget(self.marker_readout)
+        preview_layout.addLayout(readout)
         preview_layout.addStretch(1)
 
         controls = self._scrolling(
@@ -435,7 +448,7 @@ class MainWindow(QMainWindow):
                 ),
                 heading("Which blobs count"),
                 self._tuner("Minimum area", "min_area", 1, 200, 1, 0, suffix=" px"),
-                self._tuner("Maximum area", "max_area", 500, 20000, 250, 0, suffix=" px"),
+                self._tuner("Maximum area", "max_area", 50, 20000, 50, 0, suffix=" px"),
                 self._tuner(
                     "Minimum roundness",
                     "min_circularity",
@@ -1206,14 +1219,15 @@ class MainWindow(QMainWindow):
     def _show_marker(self, marker: TrackResult | None) -> None:
         """Brightness, area and roundness of the tracked blob, under the preview."""
         if marker is None or not marker.found:
-            reason = f"  ({marker.miss})" if marker is not None and marker.miss else ""
-            self.marker_readout.setText(f"No marker{reason}")
-            return
-        self.marker_readout.setText(
-            f"Brightness {marker.brightness:.0f}    "
-            f"Area {marker.area:.0f} px    "
-            f"Roundness {marker.circularity:.2f}"
-        )
+            texts = ("  —", "    — px", "   —")
+        else:
+            texts = (
+                f"{marker.brightness:3.0f}",
+                f"{marker.area:5.0f} px",
+                f"{marker.circularity:4.2f}",
+            )
+        for label, text in zip(self._marker_values, texts, strict=True):
+            label.setText(text)
 
     def _update_speed(self, position: tuple[float, float] | None) -> None:
         """Marker speed for the curve's live marker.
