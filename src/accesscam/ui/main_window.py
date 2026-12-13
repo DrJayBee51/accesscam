@@ -1219,13 +1219,16 @@ class MainWindow(QMainWindow):
     def _show_marker(self, marker: TrackResult | None) -> None:
         """Brightness, area and roundness of the tracked blob, under the preview."""
         if marker is None or not marker.found:
-            texts = ("  —", "    — px", "   —")
+            texts = ("—", "— px", "—")
         else:
             texts = (
-                f"{marker.brightness:3.0f}",
-                f"{marker.area:5.0f} px",
-                f"{marker.circularity:4.2f}",
+                f"{marker.brightness:.0f}",
+                f"{marker.area:.0f} px",
+                f"{marker.circularity:.2f}",
             )
+        # Padded on the right, so each number sits against its label and the
+        # slack falls after it, where it keeps the next label from moving.
+        texts = tuple(text.ljust(width) for text, width in zip(texts, (3, 8, 4), strict=True))
         for label, text in zip(self._marker_values, texts, strict=True):
             label.setText(text)
 
