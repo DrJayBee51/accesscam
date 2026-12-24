@@ -344,3 +344,60 @@ def test_reverting_moves_the_working_key_too(window, tmp_path, monkeypatch, refu
     assert window.hotkey.bound == ([] if refuse else ["f9"])
     assert window.config.hotkey == left_with
     assert window.hotkey_choice.currentData() == left_with
+
+
+@pytest.mark.parametrize("opens", [True, False])
+def test_reverting_restores_the_camera_and_the_boxes(
+    window, tmp_path, monkeypatch, fake_camera, opens
+):
+    monkeypatch.setattr(QMessageBox, "warning", lambda *a, **k: None)
+    window.config_file = tmp_path / "config.json"
+    window.config.save(window.config_file)
+    saved, picked = window.config.device, window.config.device + 3
+    cameras = {saved: fake_camera(), picked: fake_camera()}
+    monkeypatch.setattr(window, "_open_camera", cameras.get)
+    window.camera_choice.addItem("picked", picked)
+    window._select_camera(picked)
+    window._on_camera_chosen(0)
+    window.yield_box.setChecked(False)
+    window.start_minimised_box.setChecked(True)
+    if not opens:
+        cameras[saved] = None
+
+    window._revert()
+
+    left_with = saved if opens else picked
+    assert window.config.device == left_with
+    assert window.camera_choice.currentData() == left_with
+    assert window.engine.camera is cameras[left_with]
+    assert window.yield_box.isChecked() and window.config.yield_to_mouse
+    assert not window.start_minimised_box.isChecked() and not window.config.start_minimized
+
+
+@pytest.mark.parametrize("from_tray", [True, False])
+def test_start_minimised_saves_nothing_else(window, qt_app, tmp_path, monkeypatch, from_tray):
+    from PySide6.QtWidgets import QSystemTrayIcon
+
+    from accesscam.config import Config
+    from accesscam.ui.main_window import _attach_tray
+
+    monkeypatch.setattr(QSystemTrayIcon, "isSystemTrayAvailable", staticmethod(lambda: True))
+    path = window.config_file = tmp_path / "config.json"
+    original = window.config
+    original.save(path)
+    kept = original.h_gain
+    assert _attach_tray(qt_app, window, window.engine, original, path)
+
+    original.h_gain = kept + 50  # Tuned, then thrown away.
+    window._revert()
+    window.config.v_gain += 50  # Tuned, and not saved yet.
+    tuned = window.config.v_gain
+    box = window.tray.minimised_action if from_tray else window.start_minimised_box
+    box.setChecked(True)
+
+    on_disk = Config.load(path)
+    assert on_disk.start_minimized
+    assert on_disk.h_gain == kept
+    assert on_disk.v_gain == tuned - 50
+    assert window.config.v_gain == tuned
+    assert window.config.start_minimized and window.start_minimised_box.isChecked()

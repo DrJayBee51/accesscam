@@ -1047,7 +1047,19 @@ class MainWindow(QMainWindow):
         device = self.camera_choice.currentData()
         if device is None or device == self.config.device:
             return
+        if self._switch_camera(device):
+            self.statusBar().showMessage(
+                f"Now tracking with camera {device}. Save settings to keep it.", 6000
+            )
 
+    def _select_camera(self, device: int) -> None:
+        """Point the dropdown at `device`, listing it if a scan did not."""
+        if self.camera_choice.findData(device) < 0:
+            self.camera_choice.addItem(f"Camera {device}", device)
+        self.camera_choice.setCurrentIndex(self.camera_choice.findData(device))
+
+    def _switch_camera(self, device: int) -> bool:
+        """Track with `device`, or stay with the current one and say why."""
         was_running = self.engine.running
         self.engine.stop()
         # Being switched away from: hand it back its auto-exposure, or this
@@ -1064,23 +1076,20 @@ class MainWindow(QMainWindow):
                 self.engine.use_camera(restored)
             if was_running:
                 self.engine.start()
-            self.camera_choice.setCurrentIndex(
-                max(self.camera_choice.findData(self.config.device), 0)
-            )
+            self._select_camera(self.config.device)
             QMessageBox.warning(
                 self,
                 "Could not open that camera",
                 f"Camera {device} would not open, so camera {self.config.device} is still in use.",
             )
-            return
+            return False
 
         self.config.device = device
         self.engine.use_camera(camera)
         if was_running:
             self.engine.start()
-        self.statusBar().showMessage(
-            f"Now tracking with camera {device}. Save settings to keep it.", 6000
-        )
+        self._select_camera(device)
+        return True
 
     def _on_start_minimised(self, checked: bool) -> None:
         self.config.start_minimized = checked
@@ -1161,7 +1170,7 @@ class MainWindow(QMainWindow):
         self.statusBar().showMessage(f"Saved to {written}", 4000)
 
     def _revert(self) -> None:
-        in_use = self.config.hotkey
+        in_use, camera_in_use = self.config.hotkey, self.config.device
         self.config = Config.load(self.config_file)
         # The key is registered with Windows, so the setting alone changes
         # nothing. If the saved one is refused, say which one still works.
@@ -1172,6 +1181,12 @@ class MainWindow(QMainWindow):
                 QMessageBox.warning(self, "Could not change the pause hotkey", result.message)
         self._select_hotkey(self.config.hotkey)
         self._refresh_hotkey_note()
+        # Likewise the camera: until the saved one is open, the old one is ours.
+        saved_camera, self.config.device = self.config.device, camera_in_use
+        if saved_camera != camera_in_use:
+            self._switch_camera(saved_camera)
+        self.yield_box.setChecked(self.config.yield_to_mouse)
+        self.start_minimised_box.setChecked(self.config.start_minimized)
         self._load_into_controls()
         self.engine.apply(self.config)
         self.statusBar().showMessage("Reverted to the saved settings", 4000)
@@ -1490,11 +1505,15 @@ def _attach_tray(
         app.quit()
 
     def remember_minimised(checked: bool) -> None:
-        config.start_minimized = checked
-        # A failure here is not worth interrupting for: the setting still
-        # applies to this run, and the window's own Save reports properly.
-        with contextlib.suppress(OSError):
-            config.save(config_file)
+        # Not `config`, which Revert replaces. The box updates the live settings.
+        window.start_minimised_box.setChecked(checked)
+        # Only this setting is saved. The live ones may hold tuning nobody has
+        # chosen to keep. A failure is not worth interrupting for: the window's
+        # own Save reports properly.
+        with contextlib.suppress(OSError, ValueError):
+            saved = Config.load(config_file)
+            saved.start_minimized = checked
+            saved.save(config_file)
 
     tray = Tray(
         window=window,

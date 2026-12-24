@@ -87,7 +87,7 @@ def qt_app():
 
 
 @pytest.fixture
-def window(qt_app, monkeypatch):
+def window(qt_app, monkeypatch, tmp_path):
     """A live window over a fake camera, torn down after each test.
 
     The logon-task query is stubbed out. Left real it would spawn `schtasks`
@@ -121,7 +121,9 @@ def window(qt_app, monkeypatch):
         FakeCamera(),
         CursorController(RecordingMouse(bounds=ScreenBounds(0, 0, 2560, 1440), start=(0, 0))),
     )
-    main = MainWindow(engine, config)
+    # A settings file of its own. Left to the default, Revert loads the
+    # developer's real settings, and then opens their real camera to match.
+    main = MainWindow(engine, config, tmp_path / "window-config.json")
     main.show()
     qt_app.processEvents()
 
