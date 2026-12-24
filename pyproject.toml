@@ -27,6 +27,9 @@ dev = [
 [project.scripts]
 accesscam = "accesscam.__main__:main"
 
+[project.gui-scripts]
+accessclick = "accessclick.__main__:main"
+
 # The version lives in the package, not here, so `--version`, the window title
 # and the built artifact can never disagree about which one they are.
 [tool.setuptools.dynamic]

@@ -119,14 +119,15 @@ _TASK_XML = """<?xml version="1.0" encoding="UTF-16"?>
 """
 
 
-def task_xml(run_level: str = "HighestAvailable") -> str:
-    command, arguments = _task_action()
+def task_xml(run_level: str = "HighestAvailable", action: tuple[str, str] | None = None) -> str:
+    """The task definition. `action` is for AccessClick, which shares the rest."""
+    command, arguments = action or _task_action()
     return _TASK_XML.format(
         run_level=run_level, command=escape(command), arguments=escape(arguments)
     )
 
 
-def registered_command() -> str | None:
+def registered_command(task_name: str = TASK_NAME) -> str | None:
     """What the existing task actually runs, or None if there is no task.
 
     Worth checking rather than assuming: a task registered by an older version
@@ -136,7 +137,7 @@ def registered_command() -> str | None:
     if not supported():
         return None
 
-    result = _run(["schtasks", "/query", "/tn", TASK_NAME, "/xml"])
+    result = _run(["schtasks", "/query", "/tn", task_name, "/xml"])
     if result.returncode != 0:
         return None
 

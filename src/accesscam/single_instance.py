@@ -25,6 +25,7 @@ MUTEX_NAME = r"Local\AccessCam.SingleInstance"
 REVEAL_MESSAGE_NAME = "AccessCam.Reveal"
 
 _ERROR_ALREADY_EXISTS = 183
+_ERROR_ACCESS_DENIED = 5
 _HWND_BROADCAST = 0xFFFF
 _MSGFLT_ALLOW = 1
 
@@ -75,6 +76,9 @@ def claim(name: str = MUTEX_NAME) -> Claim | None:
     kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
     kernel32.CreateMutexW.restype = wintypes.HANDLE
     handle = kernel32.CreateMutexW(None, False, name)
+    if not handle and ctypes.get_last_error() == _ERROR_ACCESS_DENIED:
+        # It exists, and belongs to an elevated copy this one may not touch.
+        return None
     if not handle:
         # Never refuse to start because the guard itself failed. A missing
         # guard costs a confusing second instance; a refusal costs the pointer.

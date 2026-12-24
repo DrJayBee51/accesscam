@@ -651,6 +651,36 @@ the same number twice and a camera that returns as device 2 while the config say
 The tray icon shows the trouble state while frames are missing, so a camera that
 is genuinely gone is visible rather than silent.
 
+## AccessClick: clicking by holding still
+
+A separate program in this repository. It clicks when the cursor pauses, works
+with any pointing device, and does not need AccessCam to be running. Close any
+other dwell clicker first, or both will click.
+
+Register it once, from a terminal opened **as administrator**:
+
+```powershell
+.venv\Scripts\python -m accessclick --register-task
+```
+
+From then on it starts elevated at logon, with clicking off, and an ordinary
+`.venv\Scripts\pythonw -m accessclick` hands over to the elevated copy. It has to
+be elevated for the same reason AccessCam does (step 5).
+
+- **ON/OFF** toggles with one dwell. Setup can require a second dwell, on
+  CONFIRM, so a stray light moving the cursor cannot turn clicking on.
+- **A click type** dwelled on once applies to the next action (dashed outline);
+  dwelled on twice, it stays.
+- **Drags** press on one dwell and release on the next. To move the toolbar,
+  choose DRAG and drag MOVE.
+- **After a click**, the cursor must cover the movement threshold within
+  `rearm_seconds` (0.1) before it can click again, so creeping never clicks. A
+  larger threshold therefore also demands a faster move.
+
+Settings are in `%APPDATA%\AccessCam\accessclick.json`, beside
+`accessclick.log`. `rearm_seconds` and `confirm_seconds` are only in the file;
+edit it while AccessClick is closed.
+
 ## Known gotchas
 
 **F9 is claimed globally while AccessCam runs.** Nothing else on the system

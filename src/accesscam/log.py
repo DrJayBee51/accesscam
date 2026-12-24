@@ -49,8 +49,11 @@ def log_path() -> Path:
     return config_dir() / "accesscam.log"
 
 
-def start_logging(level: int = logging.INFO) -> Path | None:
+def start_logging(level: int = logging.INFO, path: Path | None = None) -> Path | None:
     """Open the log file and route crashes into it.
+
+    `path` is for AccessClick, which needs a file of its own: two processes
+    cannot rotate one log between them on Windows.
 
     Returns the path being written to, or None if it could not be opened. A
     caller should carry on either way.
@@ -64,7 +67,7 @@ def start_logging(level: int = logging.INFO) -> Path | None:
     _install_excepthooks()
 
     try:
-        path = log_path()
+        path = path or log_path()
         path.parent.mkdir(parents=True, exist_ok=True)
         handler = logging.handlers.RotatingFileHandler(
             path,

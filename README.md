@@ -39,7 +39,7 @@ user-tunable gains, filtered for noise, and applied to the system cursor.
 
 ## Planned for later versions
 
-- Dwell clicking (hover-to-click) with configurable dwell time and click type
+- An installer for AccessClick, the dwell clicker (it runs from source today: see [docs/RUNNING.md](docs/RUNNING.md#accessclick-clicking-by-holding-still))
 - Calibration wizard
 - Linux support, then macOS support
 
