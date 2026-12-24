@@ -23,6 +23,8 @@ from accesscam.mouse.fake import RecordingMouse
 class DeadCamera:
     """A camera that has stopped delivering, as an unplugged one does."""
 
+    identity: str | None = None
+
     def __init__(self, device=1):
         from accesscam.camera import CameraSettings
 
@@ -40,6 +42,8 @@ class DeadCamera:
 
 class LiveCamera:
     """A camera that works, standing in for the reconnected one."""
+
+    identity: str | None = None
 
     def __init__(self, device=1):
         from accesscam.camera import CameraSettings
@@ -127,6 +131,35 @@ def test_it_finds_the_camera_on_a_different_index(sources):
 
     assert engine._reconnect() is True
     assert engine.camera.settings.device == 2
+
+
+def test_it_waits_for_its_own_camera_and_leaves_others_alone(sources, monkeypatch):
+    # The tracking camera moves between two computers every day, and each time
+    # AccessCam took over the webcam left behind and stayed on it.
+    made = sources({0: True, 1: True, 2: True})
+    connected = ["Webcam", "Another"]
+    monkeypatch.setattr(engine_module, "camera_ids", lambda: list(connected))
+    dead = DeadCamera(device=2)
+    dead.identity = "Arducam"
+    engine = build_engine(dead)
+
+    assert engine._reconnect() is False
+    assert made == [], "no other camera may even be opened"
+
+    connected.insert(0, "Arducam")  # Back, under a different number.
+    assert engine._reconnect() is True
+    assert [cam.settings.device for cam in made] == [0]
+
+
+def test_two_of_the_same_model_prefer_the_original_index(sources, monkeypatch):
+    made = sources({0: True, 2: True})
+    monkeypatch.setattr(engine_module, "camera_ids", lambda: ["Arducam", "Webcam", "Arducam"])
+    dead = DeadCamera(device=2)
+    dead.identity = "Arducam"
+    engine = build_engine(dead)
+
+    assert engine._reconnect() is True
+    assert made[0].settings.device == 2
 
 
 def test_the_configured_index_is_tried_first(sources):

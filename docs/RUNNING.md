@@ -644,10 +644,11 @@ where the value came from.
 ## If the camera is unplugged
 
 Nothing to do — AccessCam notices frames have stopped, closes the dead handle
-and reopens the camera when it comes back, which takes a second or two. It looks
-for the configured index first and then the others, because USB does not promise
-the same number twice and a camera that returns as device 2 while the config says
-1 would otherwise look like a hardware fault.
+and reopens the camera when it comes back, which takes a second or two. It
+recognises the camera by its Windows name and USB model rather than its number,
+because USB does not promise the same number twice. Other cameras are left alone:
+if the tracking camera has moved to another computer, AccessCam waits for it
+rather than taking over a webcam.
 
 The tray icon shows the trouble state while frames are missing, so a camera that
 is genuinely gone is visible rather than silent.

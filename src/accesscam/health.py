@@ -65,7 +65,8 @@ class Health:
             return Trouble(
                 "camera",
                 "No frames from the camera. Check that it is still plugged in "
-                "and that nothing else has taken it.",
+                "and that nothing else has taken it. It will be picked up again "
+                "by itself when it returns.",
             )
         if self.hotkey_problem is not None:
             return Trouble(

@@ -19,6 +19,7 @@ from typing import Self
 import cv2
 import numpy as np
 
+from accesscam.devices import camera_id
 from accesscam.log import log
 
 DEFAULT_WIDTH = 640
@@ -79,6 +80,9 @@ class CameraSource:
         self._cap: cv2.VideoCapture | None = None
         self._frame_times: deque[float] = deque(maxlen=60)
         self._exposure = -6
+        # What it is rather than where it is, for finding it again. None if
+        # that cannot be told.
+        self.identity: str | None = None
 
     # -- lifecycle ---------------------------------------------------------
 
@@ -117,11 +121,17 @@ class CameraSource:
                 )
             time.sleep(_RETRY_INTERVAL)
 
+        # The names are listed in DirectShow's order, so they only match the
+        # index when DirectShow opened it.
+        if self.settings.resolved_backend() == cv2.CAP_DSHOW:
+            self.identity = camera_id(self.settings.device)
+
         # How long the wait actually needed to be is the only way to tell a
         # generous timeout from a lucky one, so it goes in the log every time.
         log.info(
-            "camera %d opened on attempt %d after %.1fs",
+            "camera %d (%s) opened on attempt %d after %.1fs",
             self.settings.device,
+            self.identity or "unidentified",
             attempts,
             time.monotonic() - started,
         )
@@ -196,7 +206,8 @@ class CameraSource:
     @property
     def measured_fps(self) -> float:
         """Frame rate observed over the recent window, not the advertised one."""
-        if len(self._frame_times) < 2:
+        # A closed camera delivers nothing, whatever it managed before.
+        if self._cap is None or len(self._frame_times) < 2:
             return 0.0
         span = self._frame_times[-1] - self._frame_times[0]
         if span <= 0:

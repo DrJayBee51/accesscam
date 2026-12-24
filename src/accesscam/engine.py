@@ -31,6 +31,7 @@ import numpy as np
 
 from accesscam.camera import CameraError, CameraSource
 from accesscam.config import Config, config_dir
+from accesscam.devices import camera_ids
 from accesscam.hotkeys import PauseController
 from accesscam.log import log
 from accesscam.mapper import MapperSettings, RelativeMapper
@@ -624,8 +625,19 @@ class Engine:
         return False
 
     def _reconnect_candidates(self):
-        """The configured index first, then the others it may have moved to."""
+        """Where the camera that went away might be now.
+
+        Only ever *that* camera. Taking the next one that answers meant that
+        moving the tracking camera to another computer turned someone's webcam
+        dark and tracked with it, and never noticed the real one come back.
+        Listing names opens nothing, so waiting this way costs next to nothing.
+        """
         wanted = self.camera.settings.device
+        ids = camera_ids() if self.camera.identity else None
+        if ids is not None:
+            found = [i for i, name in enumerate(ids) if name == self.camera.identity]
+            return sorted(found, key=lambda i: i != wanted)
+        # Nothing to recognise it by: its own index, then any other.
         return [wanted, *(d for d in range(MAX_DEVICE_INDEX) if d != wanted)]
 
     def _adopt(self, camera: CameraSource) -> None:
