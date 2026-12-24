@@ -1434,12 +1434,8 @@ def launch(
         return app.exec()
     finally:
         log.info("shutting down")
-        engine.stop()
         hotkey.stop()
-        # See app.run: AccessCam is finished with this camera, so it should not
-        # leave it forced to a marker-tracking exposure that every other
-        # application will inherit.
-        camera.close(restore_auto_exposure=True)
+        engine.shut_down()
         instance.release()
 
 

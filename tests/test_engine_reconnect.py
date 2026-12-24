@@ -283,3 +283,14 @@ def _wait_for(condition, timeout: float = 5.0) -> bool:
             return True
         time.sleep(0.01)
     return False
+
+
+def test_shutting_down_releases_the_camera_in_use_now(fake_camera):
+    # Not the one it started with, which a reconnection has already replaced.
+    first, second = fake_camera(), fake_camera()
+    engine = Engine(Config(), first, CursorController(RecordingMouse()))
+    engine.use_camera(second)
+
+    engine.shut_down()
+
+    assert second.closed_with_restore is True

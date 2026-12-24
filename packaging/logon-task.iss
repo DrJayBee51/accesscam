@@ -137,6 +137,48 @@ begin
     Log('{#TaskApp}: startup task registered');
 end;
 
+function ExeIsFree(): Boolean;
+var
+  Exe: String;
+  Stream: TFileStream;
+begin
+  Exe := ExpandConstant('{app}\{#TaskApp}.exe');
+  Result := True;
+  if not FileExists(Exe) then
+    exit;
+  try
+    Stream := TFileStream.Create(Exe, fmOpenReadWrite or fmShareExclusive);
+    Stream.Free;
+  except
+    Result := False;
+  end;
+end;
+
+// Before any file is touched. A running copy holds its own exe, and one that
+// has just been quit can hold it a little longer, so wait before giving up.
+// Finding out halfway through offers "Skip this file", which breaks the install.
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  Tries: Integer;
+begin
+  Result := '';
+  Tries := 0;
+  while not ExeIsFree() do
+  begin
+    Tries := Tries + 1;
+    if Tries > 30 then
+    begin
+      Log('{#TaskApp}: the exe is still in use - stopping before any change');
+      Result := '{#TaskApp} is still running, so it cannot be replaced. ' +
+        'Nothing has been changed.' + Chr(13) + Chr(10) + Chr(13) + Chr(10) +
+        'Quit {#TaskApp}, then run this setup again. If you already have, end ' +
+        '{#TaskApp} in Task Manager first.';
+      exit;
+    end;
+    Sleep(500);
+  end;
+end;
+
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
   // Before the files go, in case reading the task's command ever needs them -

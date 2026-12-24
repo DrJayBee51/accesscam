@@ -214,13 +214,8 @@ def run(config: Config, dry_run: bool = False, wait_for_camera: float = 0.0) -> 
     except KeyboardInterrupt:
         print("\nstopping.")
     finally:
-        engine.stop()
         listener.stop()
-        # Done with it: give the camera back its auto-exposure. The next launch
-        # sets manual again, so nothing is lost - but someone whose tracking
-        # camera is also their webcam gets a usable picture back the moment
-        # AccessCam stops, instead of a black one they cannot explain.
-        camera.close(restore_auto_exposure=True)
+        engine.shut_down()
 
     return 0
 

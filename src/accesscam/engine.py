@@ -302,6 +302,20 @@ class Engine:
                 self._recording.close()
             self._recording = None
 
+    def shut_down(self) -> None:
+        """Stop, and release whichever camera is in use by now.
+
+        Not the one the program started with: a reconnection, a scan or a
+        choice in the window replaces it. Releasing the original left the live
+        capture open, and the process then hung in the driver as it exited,
+        holding its own files so that no installer could replace them.
+
+        AccessCam is finished with the camera, so it gets its auto-exposure
+        back rather than staying dark for every other application.
+        """
+        self.stop()
+        self.camera.close(restore_auto_exposure=True)
+
     @property
     def running(self) -> bool:
         return self._thread is not None and self._thread.is_alive()
