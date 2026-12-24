@@ -21,6 +21,7 @@ from PySide6.QtGui import QAction, QColor, QIcon, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import QMenu, QSystemTrayIcon, QWidget
 
 from accesscam.assets import asset
+from accesscam.hotkeys import DEFAULT_HOTKEY
 
 ACTIVE = QColor(90, 200, 120)
 PAUSED = QColor(220, 90, 80)
@@ -71,8 +72,8 @@ APP_ICON = "accesscam.ico"
 TROUBLE = QColor(226, 76, 68)
 
 _TOOLTIPS = {
-    "active": "AccessCam — driving the cursor (F9 to park it)",
-    "parked": "AccessCam — cursor parked (F9 to take control)",
+    "active": "AccessCam — driving the cursor ({key} to park it)",
+    "parked": "AccessCam — cursor parked ({key} to take control)",
 }
 
 
@@ -169,12 +170,12 @@ class Tray(QSystemTrayIcon):
     ) -> None:
         super().__init__(parent)
         self._window = window
-        self._state: tuple[str, str] | None = None
+        self._state: tuple[str, str, str] | None = None
 
         self.settings_action = QAction("Settings…", self)
         self.settings_action.triggered.connect(self.reveal)
 
-        self.pause_action = QAction("Take control  (F9)", self)
+        self.pause_action = QAction("Take control", self)  # set_state adds the key
         self.pause_action.triggered.connect(on_toggle_pause)
 
         self.minimised_action = QAction("Start minimised", self)
@@ -200,16 +201,16 @@ class Tray(QSystemTrayIcon):
 
     # -- state -------------------------------------------------------------
 
-    def set_state(self, state: str, detail: str = "") -> None:
+    def set_state(self, state: str, detail: str = "", key: str = DEFAULT_HOTKEY.upper()) -> None:
         """Show one of driving, parked, or in trouble. Cheap to call often.
 
         `detail` is the trouble's explanation, and goes in the tooltip - which
         is the one place it can be read without the cursor working, since
         hovering is exactly what may have stopped.
         """
-        if (state, detail) == self._state:
+        if (state, detail, key) == self._state:
             return
-        self._state = (state, detail)
+        self._state = (state, detail, key)
 
         self.setIcon(tray_icon(state))
         if state == "trouble":
@@ -218,9 +219,9 @@ class Tray(QSystemTrayIcon):
             # A note rather than a warning. Not seeing the marker is ordinary -
             # you left the desk - so it belongs in the text nobody reads unless
             # they are already asking, and not on the icon everybody sees.
-            self.setToolTip(_TOOLTIPS[state] + (f"\n{detail}" if detail else ""))
+            self.setToolTip(_TOOLTIPS[state].format(key=key) + (f"\n{detail}" if detail else ""))
         paused = state != "active"
-        self.pause_action.setText("Take control  (F9)" if paused else "Park the cursor  (F9)")
+        self.pause_action.setText(f"{'Take control' if paused else 'Park the cursor'}  ({key})")
 
     def set_paused(self, paused: bool) -> None:
         """Two-state shorthand, for callers with nothing to say about health."""

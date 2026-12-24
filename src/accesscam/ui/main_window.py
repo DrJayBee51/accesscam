@@ -875,7 +875,7 @@ class MainWindow(QMainWindow):
         # The state indicator *is* the toggle. The words say what a click does;
         # the colour says what is happening now, matching the tray: green is
         # driving the cursor, red is parked.
-        self.state_button = QPushButton("Activate  (F9)")
+        self.state_button = QPushButton(f"Activate  ({self.config.hotkey.upper()})")
         self.state_button.setObjectName("stateButton")
         self.state_button.setMinimumWidth(170)
         self.state_button.clicked.connect(self.engine.pause.toggle)
@@ -1161,7 +1161,17 @@ class MainWindow(QMainWindow):
         self.statusBar().showMessage(f"Saved to {written}", 4000)
 
     def _revert(self) -> None:
+        in_use = self.config.hotkey
         self.config = Config.load(self.config_file)
+        # The key is registered with Windows, so the setting alone changes
+        # nothing. If the saved one is refused, say which one still works.
+        if self.hotkey is not None and self.config.hotkey != in_use:
+            result = self.hotkey.bind(self.config.hotkey)
+            if not result.ok:
+                self.config.hotkey = in_use
+                QMessageBox.warning(self, "Could not change the pause hotkey", result.message)
+        self._select_hotkey(self.config.hotkey)
+        self._refresh_hotkey_note()
         self._load_into_controls()
         self.engine.apply(self.config)
         self.statusBar().showMessage("Reverted to the saved settings", 4000)
@@ -1172,19 +1182,21 @@ class MainWindow(QMainWindow):
         status = self.engine.status()
 
         paused = status.paused
+        key = self.config.hotkey.upper()
         trouble = self.health.update(status)
         if self.tray is not None:
             if trouble is not None:
-                self.tray.set_state("trouble", trouble.detail)
+                self.tray.set_state("trouble", trouble.detail, key)
             else:
                 self.tray.set_state(
                     "parked" if paused else "active",
                     "" if status.tracking else "the marker is not in view",
+                    key,
                 )
 
         state = "paused" if paused else "active"
+        self.state_button.setText(f"{'Activate' if paused else 'Pause'}  ({key})")
         if self.state_button.property("state") != state:
-            self.state_button.setText("Activate  (F9)" if paused else "Pause  (F9)")
             self.state_button.setProperty("state", state)
             # Re-polish, or the stylesheet keeps painting the colour the button
             # had when it was built.

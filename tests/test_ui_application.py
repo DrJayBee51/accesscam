@@ -311,3 +311,36 @@ def test_a_hand_written_chord_is_not_silently_replaced(window):
 
     assert "CTRL+ALT+P" in window.hotkey_note.text()
     assert "config file" in window.hotkey_note.text()
+
+
+def test_every_label_names_the_key_in_use(window):
+    from accesscam.ui.tray import Tray
+
+    window.tray = Tray(window, lambda: None, lambda: None, lambda _checked: None, parent=window)
+    window.hotkey = _Binding()
+    for key in ("f8", "f9"):
+        window.hotkey_choice.setCurrentIndex(window.hotkey_choice.findData(key))
+        window._on_hotkey_chosen(window.hotkey_choice.currentIndex())
+        window._refresh()
+        for text in (
+            window.state_button.text(),
+            window.tray.pause_action.text(),
+            window.tray.toolTip(),
+        ):
+            assert key.upper() in text
+
+
+@pytest.mark.parametrize(("refuse", "left_with"), [(set(), "f9"), ({"f9"}, "f8")])
+def test_reverting_moves_the_working_key_too(window, tmp_path, monkeypatch, refuse, left_with):
+    monkeypatch.setattr(QMessageBox, "warning", lambda *a, **k: None)
+    window.config_file = tmp_path / "config.json"
+    window.config.hotkey = "f9"
+    window.config.save(window.config_file)
+    window.config.hotkey = "f8"
+    window.hotkey = _Binding(refuse=refuse)
+
+    window._revert()
+
+    assert window.hotkey.bound == ([] if refuse else ["f9"])
+    assert window.config.hotkey == left_with
+    assert window.hotkey_choice.currentData() == left_with
