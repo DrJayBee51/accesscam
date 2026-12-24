@@ -356,7 +356,9 @@ class MainWindow(QMainWindow):
         self.quit_requested = True
         QApplication.quit()
 
-    def _scrolling(self, widgets: list[QWidget], card: bool = False) -> QScrollArea:
+    def _scrolling(
+        self, widgets: list[QWidget], card: bool = False, footer: QWidget | None = None
+    ) -> QScrollArea:
         inner = QFrame()
         if card:
             inner.setObjectName("card")
@@ -371,6 +373,8 @@ class MainWindow(QMainWindow):
         # this the extra space would be shared out between the controls and
         # space them apart instead.
         column.addStretch(1)
+        if footer is not None:
+            column.addWidget(footer)
 
         area = QScrollArea()
         area.setWidgetResizable(True)
@@ -398,11 +402,13 @@ class MainWindow(QMainWindow):
         preview_layout = QVBoxLayout(preview_card)
         preview_layout.setContentsMargins(14, 12, 14, 14)
         preview_layout.setSpacing(8)
-        preview_layout.addWidget(heading("What the tracker sees"))
+        preview_layout.addLayout(self._build_camera_row())
         # Centred in whatever height the card ends up with, so it sits opposite
-        # the middle of the controls rather than clinging to the heading.
+        # the middle of the controls rather than clinging to the camera row.
         preview_layout.addStretch(1)
         preview_layout.addWidget(self.preview, 0, Qt.AlignmentFlag.AlignHCenter)
+        preview_layout.addStretch(1)
+
         # Fixed-width values in a monospace font, so nothing shifts sideways
         # as the numbers change from frame to frame.
         readout = QHBoxLayout()
@@ -420,8 +426,6 @@ class MainWindow(QMainWindow):
             self._marker_values.append(value)
         readout.addStretch(1)
         self._show_marker(None)
-        preview_layout.addLayout(readout)
-        preview_layout.addStretch(1)
 
         controls = self._scrolling(
             [
@@ -460,6 +464,7 @@ class MainWindow(QMainWindow):
                 ),
             ],
             card=True,
+            footer=_rows(readout),
         )
         page = QWidget()
         row = QHBoxLayout(page)
@@ -471,6 +476,36 @@ class MainWindow(QMainWindow):
         row.addWidget(controls)
         row.addStretch(1)
         return page
+
+    def _build_camera_row(self) -> QHBoxLayout:
+        """Which camera, directly above what it sees."""
+        self.camera_choice = QComboBox()
+        # A small minimum: the preview sets this card's width, and a long
+        # camera name must not push it wider.
+        self.camera_choice.setMinimumWidth(160)
+        self.camera_choice.addItem(f"Camera {self.config.device} (in use)", self.config.device)
+        self.camera_choice.activated.connect(self._on_camera_chosen)
+
+        rescan = QPushButton("Scan for cameras")
+        rescan.clicked.connect(self._rescan_cameras)
+
+        row = QHBoxLayout()
+        row.setSpacing(8)
+        row.addWidget(self.camera_choice, 1)
+        row.addWidget(rescan)
+        row.addWidget(
+            HelpButton(
+                "Which camera to track with. The index differs from machine to "
+                "machine, and a laptop's built-in webcam frequently takes 0.\n\n"
+                "Scanning opens every index in turn to see what answers, which "
+                "takes a few seconds and briefly stops tracking — the camera in "
+                "use has to be released before anything else can look at it.\n\n"
+                "Switching cameras reopens the capture. If the new one cannot be "
+                "opened, the old one is put back.",
+                "the camera",
+            )
+        )
+        return row
 
     def _tidy_button_focus(self) -> None:
         """Let buttons take focus from Tab but not from a click.
@@ -505,7 +540,7 @@ class MainWindow(QMainWindow):
 
         # The Application tab's two cards take the same widths as the other
         # tabs', so switching tabs does not shift everything sideways.
-        self._application_hardware.setFixedWidth(left)
+        self._application_control.setFixedWidth(left)
         self._application_lifecycle.setFixedWidth(right)
 
     def _lock_size(self) -> None:
@@ -663,50 +698,8 @@ class MainWindow(QMainWindow):
 
         A third category, not a drawer for leftovers: the other two tabs answer
         "is the dot seen" and "does the cursor feel right", and none of this
-        answers either. The camera choice in particular belongs nowhere else -
-        it is not a tracking-quality setting, it is which hardware to use.
+        answers either.
         """
-        self.camera_choice = QComboBox()
-        # Narrow on purpose. This card is now one of two rather than the full
-        # width of the window, and a wide minimum here forced the whole column
-        # wider than its viewport - which clipped the right edge off every row
-        # below it, not just this one.
-        self.camera_choice.setMinimumWidth(160)
-        self.camera_choice.addItem(f"Camera {self.config.device} (in use)", self.config.device)
-        self.camera_choice.activated.connect(self._on_camera_chosen)
-
-        rescan = QPushButton("Scan for cameras")
-        rescan.clicked.connect(self._rescan_cameras)
-
-        # The dropdown gets its own row and the button sits under it: side by
-        # side they do not fit a half-width card without squeezing the names of
-        # the cameras down to nothing.
-        camera_row = QVBoxLayout()
-        camera_row.setSpacing(8)
-        camera_row.addWidget(self.camera_choice)
-
-        scan_row = QHBoxLayout()
-        scan_row.setSpacing(8)
-        scan_row.addWidget(rescan)
-        scan_row.addWidget(
-            HelpButton(
-                "Which camera to track with. The index differs from machine to "
-                "machine, and a laptop's built-in webcam frequently takes 0.\n\n"
-                "Scanning opens every index in turn to see what answers, which "
-                "takes a few seconds and briefly stops tracking — the camera in "
-                "use has to be released before anything else can look at it.\n\n"
-                "Switching cameras reopens the capture. If the new one cannot be "
-                "opened, the old one is put back.",
-                "the camera",
-            )
-        )
-        scan_row.addStretch(1)
-        camera_row.addLayout(scan_row)
-
-        self.camera_note = QLabel("Scan to see what else is connected.")
-        self.camera_note.setObjectName("tunerHelp")
-        self.camera_note.setWordWrap(True)
-
         self.hotkey_choice = QComboBox()
         self.hotkey_choice.setMinimumWidth(140)
         for number in range(1, 25):
@@ -834,13 +827,10 @@ class MainWindow(QMainWindow):
         quit_row.addStretch(1)
 
         # Two cards, like the other tabs, split by the question each answers:
-        # what AccessCam uses and how you drive it, against when it runs. One
-        # wide card stretched a camera dropdown and a delay slider across the
-        # whole window for no reason.
-        hardware = self._scrolling(
+        # how you drive AccessCam, against when it runs. One wide card stretched
+        # a delay slider across the whole window for no reason.
+        control = self._scrolling(
             [
-                heading("Camera"),
-                _rows(camera_row, self.camera_note),
                 heading("Control"),
                 _rows(hotkey_row, self.hotkey_note),
                 _rows(yield_row),
@@ -868,10 +858,10 @@ class MainWindow(QMainWindow):
         row = QHBoxLayout(page)
         row.setContentsMargins(12, 12, 12, 12)
         row.setSpacing(TAB_SPACING)
-        row.addWidget(hardware)
+        row.addWidget(control)
         row.addWidget(lifecycle)
         row.addStretch(1)
-        self._application_hardware = hardware
+        self._application_control = control
         self._application_lifecycle = lifecycle
         return page
 
@@ -882,9 +872,10 @@ class MainWindow(QMainWindow):
         row.setContentsMargins(14, 10, 14, 10)
         row.setSpacing(10)
 
-        # The state indicator *is* the toggle. Two controls for one piece of
-        # state left the question of which one to read when they disagreed.
-        self.state_button = QPushButton("PAUSED  (F9)")
+        # The state indicator *is* the toggle. The words say what a click does;
+        # the colour says what is happening now, matching the tray: green is
+        # driving the cursor, red is parked.
+        self.state_button = QPushButton("Activate  (F9)")
         self.state_button.setObjectName("stateButton")
         self.state_button.setMinimumWidth(170)
         self.state_button.clicked.connect(self.engine.pause.toggle)
@@ -1014,7 +1005,7 @@ class MainWindow(QMainWindow):
         """
         from accesscam.camera import probe_devices
 
-        self.camera_note.setText("Scanning…")
+        self.statusBar().showMessage("Scanning for cameras…")
         QApplication.processEvents()
 
         was_running = self.engine.running
@@ -1033,16 +1024,13 @@ class MainWindow(QMainWindow):
         self.camera_choice.clear()
         for device in devices:
             self.camera_choice.addItem(device.label, device.index)
-        if not devices:
-            self.camera_choice.addItem(f"Camera {self.config.device}", self.config.device)
 
         index = self.camera_choice.findData(self.config.device)
         self.camera_choice.setCurrentIndex(max(index, 0))
-        self.camera_note.setText(
-            f"Found {len(devices)} camera{'s' if len(devices) != 1 else ''}."
-            if devices
-            else "No cameras answered. Check the USB connection."
-        )
+        if devices:
+            self.statusBar().clearMessage()  # The dropdown shows what was found.
+        else:
+            self.statusBar().showMessage("No cameras answered. Check the USB connection.")
 
     def _open_camera(self, device: int):
         """Open one camera index, or None if it will not open."""
@@ -1196,7 +1184,7 @@ class MainWindow(QMainWindow):
 
         state = "paused" if paused else "active"
         if self.state_button.property("state") != state:
-            self.state_button.setText("PAUSED  (F9)" if paused else "ACTIVE  (F9)")
+            self.state_button.setText("Activate  (F9)" if paused else "Pause  (F9)")
             self.state_button.setProperty("state", state)
             # Re-polish, or the stylesheet keeps painting the colour the button
             # had when it was built.
@@ -1217,7 +1205,7 @@ class MainWindow(QMainWindow):
                 self.curve.set_live_speed(self._speed if status.tracking else None)
 
     def _show_marker(self, marker: TrackResult | None) -> None:
-        """Brightness, area and roundness of the tracked blob, under the preview."""
+        """Brightness, area and roundness of the tracked blob, below its settings."""
         if marker is None or not marker.found:
             texts = ("—", "— px", "—")
         else:

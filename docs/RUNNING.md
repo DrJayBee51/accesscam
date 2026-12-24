@@ -302,11 +302,12 @@ file as it stands.
 .venv\Scripts\accesscam.exe --ui
 ```
 
-Two tabs. **Camera & Marker** is everything that changes what the tracker sees —
-exposure, threshold, the blob filters, and the region searched, which is set by
+Three tabs. **Camera & Marker** is everything that changes what the tracker sees —
+which camera, exposure, threshold, the blob filters, and the region searched, which is set by
 dragging the corner handles on the preview. **Cursor Movement** is everything
 downstream of finding the dot — the gains, the acceleration curve, smoothing and
-the clutch. Every change applies to the live cursor immediately; nothing needs a
+the clutch. **Application** is the pause hotkey, giving way to the mouse, and
+starting and quitting. Every change applies to the live cursor immediately; nothing needs a
 restart to be felt.
 
 Each setting has a `?` beside it. They open on click rather than on hover,

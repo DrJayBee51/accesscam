@@ -127,13 +127,15 @@ def test_the_state_button_toggles_the_pause(window):
     assert not window.engine.pause.paused
 
 
-def test_the_state_button_reports_the_state_it_is_in(window):
+def test_the_state_button_names_the_action_and_colours_the_state(window):
     window._refresh()
-    assert "PAUSED" in window.state_button.text()
+    assert "Activate" in window.state_button.text()
+    assert window.state_button.property("state") == "paused"
 
     window.engine.pause.resume()
     window._refresh()
-    assert "ACTIVE" in window.state_button.text()
+    assert "Pause" in window.state_button.text()
+    assert window.state_button.property("state") == "active"
 
 
 def test_the_curve_is_drawn_from_the_configured_values(window):

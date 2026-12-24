@@ -1,4 +1,4 @@
-"""The Application tab: camera choice, startup options and quitting."""
+"""Camera choice, and the Application tab: startup options and quitting."""
 
 from __future__ import annotations
 
@@ -32,6 +32,13 @@ def test_the_camera_box_opens_on_the_configured_device(window):
     assert window.camera_choice.currentData() == window.config.device
 
 
+def test_the_camera_box_sits_above_the_preview(window):
+    page = window.tabs.widget(0)
+    assert page.isAncestorOf(window.camera_choice)
+    top = window.camera_choice.mapTo(page, window.camera_choice.rect().bottomLeft()).y()
+    assert top < window.preview.mapTo(page, window.preview.rect().topLeft()).y()
+
+
 def test_scanning_lists_what_was_found(window, monkeypatch):
     found = [
         DeviceInfo(index=0, width=640, height=480, codec="MJPG"),
@@ -46,7 +53,7 @@ def test_scanning_lists_what_was_found(window, monkeypatch):
     assert len(labels) == 2
     assert "likely the Arducam" in labels[1]
     assert "other webcam" in labels[0]
-    assert "Found 2 cameras" in window.camera_note.text()
+    assert not window.statusBar().currentMessage()  # "Scanning" does not linger.
 
 
 def test_scanning_says_so_when_nothing_answers(window, monkeypatch):
@@ -55,7 +62,11 @@ def test_scanning_says_so_when_nothing_answers(window, monkeypatch):
 
     window._rescan_cameras()
 
-    assert "No cameras answered" in window.camera_note.text()
+    assert "No cameras answered" in window.statusBar().currentMessage()
+    assert window.camera_choice.count() == 0
+    before = window.config.device
+    window._on_camera_chosen(-1)  # Nothing to choose, so nothing changes.
+    assert window.config.device == before
 
 
 def test_choosing_a_camera_swaps_it(window, monkeypatch, fake_camera):
