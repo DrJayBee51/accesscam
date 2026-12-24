@@ -19,9 +19,10 @@ import sys
 from pathlib import Path
 
 ROOT = Path(SPECPATH).parent
-sys.path.insert(0, str(ROOT / "src"))
+sys.path[:0] = [str(ROOT / "src"), str(ROOT / "packaging")]
 from accesscam import __version__  # noqa: E402
 from accesscam.ui.tray import APP_ICON  # noqa: E402
+from version_resource import version_resource  # noqa: E402
 
 
 # UIAccess: the mechanism that lets an unelevated program drive higher-integrity
@@ -55,62 +56,6 @@ def _art_filenames() -> list[str]:
 def _licence_filenames() -> list[str]:
     return sorted(p.name for p in (ROOT / "packaging" / "licenses").glob("*.txt"))
 
-
-def _windows_version_tuple(version: str) -> tuple[int, int, int, int]:
-    """Pad a PEP 440-ish version out to the four integers Windows wants.
-
-    A Windows FILEVERSION resource is always four numbers; "0.1.0" has three,
-    so the release build number is padded with a trailing zero.
-    """
-    parts = [int(p) for p in version.split(".")[:4]]
-    return tuple((parts + [0, 0, 0, 0])[:4])
-
-
-def _version_resource():
-    """The Windows version resource, so the exe answers to more than a filename.
-
-    Without this, Explorer's Properties > Details tab is blank and the
-    installer has nothing reliable to read the version from except re-running
-    Python. PyInstaller's `version=` wants this structure specifically - a
-    plain dict is accepted silently and produces an exe with no version
-    resource at all, which is what the first build actually shipped.
-    """
-    from PyInstaller.utils.win32.versioninfo import (
-        FixedFileInfo,
-        StringFileInfo,
-        StringStruct,
-        StringTable,
-        VarFileInfo,
-        VarStruct,
-        VSVersionInfo,
-    )
-
-    numbers = _windows_version_tuple(__version__)
-    return VSVersionInfo(
-        ffi=FixedFileInfo(filevers=numbers, prodvers=numbers),
-        kids=[
-            StringFileInfo(
-                [
-                    StringTable(
-                        "040904B0",
-                        [
-                            StringStruct("CompanyName", "AccessCam"),
-                            StringStruct("FileDescription", "AccessCam"),
-                            StringStruct("FileVersion", __version__),
-                            StringStruct("InternalName", "AccessCam"),
-                            StringStruct("OriginalFilename", "AccessCam.exe"),
-                            StringStruct("ProductName", "AccessCam"),
-                            StringStruct("ProductVersion", __version__),
-                            StringStruct(
-                                "LegalCopyright", "MIT licensed - see LICENSE"
-                            ),
-                        ],
-                    )
-                ]
-            ),
-            VarFileInfo([VarStruct("Translation", [1033, 1200])]),
-        ],
-    )
 
 a = Analysis(
     [str(ROOT / "src" / "accesscam" / "__main__.py")],
@@ -173,7 +118,7 @@ exe = EXE(
     console=False,
     uac_uiaccess=UIACCESS,
     icon=str(ROOT / "assets" / APP_ICON),
-    version=_version_resource(),
+    version=version_resource("AccessCam", __version__),
 )
 
 coll = COLLECT(

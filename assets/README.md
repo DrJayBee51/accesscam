@@ -12,6 +12,9 @@ artwork is a safe state to leave the repository in.
 | `tray-paused.png` | Notification area, **while the cursor is parked** | Square PNG, transparent |
 | `tray-trouble.png` | Notification area, **while something is wrong** | Square PNG, transparent |
 
+`accessclick.ico` is AccessClick's, and is drawn by `tools/make_click_icon.py`:
+change the drawing there and run it again.
+
 ## The three states
 
 The design these were specified against: a head-and-shoulders silhouette, with

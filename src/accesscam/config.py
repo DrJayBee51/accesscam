@@ -12,8 +12,6 @@ relies on to use their computer.
 from __future__ import annotations
 
 import json
-import os
-import sys
 from dataclasses import asdict, dataclass, fields
 from pathlib import Path
 
@@ -27,6 +25,7 @@ from accesscam.mapper import (
     DEFAULT_V_GAIN,
 )
 from accesscam.mouse.base import DEFAULT_CLUTCH
+from accesscam.paths import config_dir
 from accesscam.smoothing import DEFAULT_BETA, DEFAULT_D_CUTOFF, DEFAULT_MIN_CUTOFF
 from accesscam.tracker import (
     DEFAULT_MAX_AREA,
@@ -35,16 +34,6 @@ from accesscam.tracker import (
     DEFAULT_MIN_CIRCULARITY,
     DEFAULT_THRESHOLD,
 )
-
-APP_NAME = "AccessCam"
-
-
-def config_dir() -> Path:
-    if sys.platform == "win32":
-        base = os.environ.get("APPDATA")
-        return Path(base) / APP_NAME if base else Path.home() / "AppData" / "Roaming" / APP_NAME
-    xdg = os.environ.get("XDG_CONFIG_HOME")
-    return Path(xdg) / "accesscam" if xdg else Path.home() / ".config" / "accesscam"
 
 
 def config_path() -> Path:

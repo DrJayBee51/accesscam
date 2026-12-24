@@ -14,6 +14,8 @@ from accessclick.dwell import DOUBLE, DRAG, LEFT, MIDDLE_DRAG, RIGHT, DwellDetec
 
 
 class FakeClicker:
+    privileged = True
+
     def __init__(self) -> None:
         self.pos = (700, 100)
         self.events: list[tuple] = []
@@ -45,6 +47,9 @@ class FakeClicker:
 
     def move_window(self, _window_id, x, y):
         self.bar.move(x, y)
+
+    def show_in_taskbar(self, _window_id):
+        pass
 
     def sound(self):
         pass
@@ -222,6 +227,15 @@ def test_closing_mid_drag_lets_go(rig, monkeypatch):
     r.dwell(600, 300)
     r.bar.close()
     assert r.mouse.events[-1] == ("release", "left")
+
+
+def test_minimising_from_the_taskbar_does_not_hide_it(rig, qt_app):
+    r = rig()
+    r.bar.show()
+    r.bar.showMinimized()
+    qt_app.processEvents()
+    qt_app.processEvents()
+    assert r.bar.isVisible() and not r.bar.isMinimized()
 
 
 def test_exit_asks_first(rig, monkeypatch):

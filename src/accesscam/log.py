@@ -24,6 +24,8 @@ import sys
 import threading
 from pathlib import Path
 
+from accesscam.paths import config_dir
+
 LOGGER_NAME = "accesscam"
 
 # Three files of a quarter megabyte: enough to hold weeks of starts and stops,
@@ -38,14 +40,7 @@ log = logging.getLogger(LOGGER_NAME)
 
 
 def log_path() -> Path:
-    """Where the log lives: next to config.json.
-
-    `config_dir` is imported here rather than at module scope because
-    `accesscam.config` pulls in most of the package for its defaults, and this
-    module is imported by some of those very modules.
-    """
-    from accesscam.config import config_dir
-
+    """Where the log lives: next to config.json."""
     return config_dir() / "accesscam.log"
 
 

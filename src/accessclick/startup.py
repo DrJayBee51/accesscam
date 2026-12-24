@@ -21,7 +21,8 @@ FROM_TASK = "--from-task"
 
 
 def _action() -> tuple[str, str]:
-    # ponytail: source checkout only; a packaged exe needs its own command here.
+    if getattr(sys, "frozen", False):
+        return f'"{sys.executable}"', FROM_TASK
     return f'"{Path(sys.executable).with_name("pythonw.exe")}"', f"-m accessclick {FROM_TASK}"
 
 

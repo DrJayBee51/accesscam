@@ -657,7 +657,12 @@ A separate program in this repository. It clicks when the cursor pauses, works
 with any pointing device, and does not need AccessCam to be running. Close any
 other dwell clicker first, or both will click.
 
-Register it once, from a terminal opened **as administrator**:
+Install it with `AccessClick-Setup-<version>.exe`, or tick "Also install
+AccessClick" in AccessCam's own setup. Leave the administrator option ticked: it
+asks once, and without it on-screen keyboards ignore the clicks. It adds a Start
+menu shortcut.
+
+From a source checkout, register it once instead, from a terminal opened **as administrator**:
 
 ```powershell
 .venv\Scripts\python -m accessclick --register-task

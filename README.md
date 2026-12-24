@@ -37,9 +37,14 @@ user-tunable gains, filtered for noise, and applied to the system cursor.
 - **User profiles** — save and switch between named settings profiles
 - System tray app with live camera preview for aiming and diagnostics
 
+## AccessClick
+
+A companion dwell clicker: hold the cursor still to click, double-click, right-
+or middle-click, or drag. It works with any pointing device and does not need
+AccessCam. See [docs/RUNNING.md](docs/RUNNING.md#accessclick-clicking-by-holding-still).
+
 ## Planned for later versions
 
-- An installer for AccessClick, the dwell clicker (it runs from source today: see [docs/RUNNING.md](docs/RUNNING.md#accessclick-clicking-by-holding-still))
 - Calibration wizard
 - Linux support, then macOS support
 

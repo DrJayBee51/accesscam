@@ -5,7 +5,7 @@ from __future__ import annotations
 import time
 from collections.abc import Callable
 
-from PySide6.QtCore import QPoint, QPointF, QRect, QRectF, Qt, QTimer
+from PySide6.QtCore import QEvent, QPoint, QPointF, QRect, QRectF, Qt, QTimer
 from PySide6.QtGui import QColor, QCursor, QFont, QGuiApplication, QPainter, QPen, QPolygonF
 from PySide6.QtWidgets import (
     QCheckBox,
@@ -13,6 +13,7 @@ from PySide6.QtWidgets import (
     QDialog,
     QDialogButtonBox,
     QFormLayout,
+    QLabel,
     QMessageBox,
     QVBoxLayout,
     QWidget,
@@ -46,9 +47,9 @@ POLL_MS = 10
 ON_TOP_SECONDS = 0.25
 
 # Segoe MDL2 Assets, present on Windows 10 and 11.
-GLYPHS = {ONOFF: "\ue7e8", CONFIRM: "\ue73e", SETUP: "\ue713", EXIT: "\ue711", MOVE: "\ue7c2"}
+GLYPHS = {CONFIRM: "\ue73e", SETUP: "\ue713", EXIT: "\ue711", MOVE: "\ue7c2"}
 OFF, WAITING, ON = "off", "waiting", "on"
-POWER_COLOURS = {OFF: "#c00000", WAITING: "#e08a00", ON: "#3c9a00"}
+POWER_COLOURS = {OFF: "#d80000", WAITING: "#f08c00", ON: "#22a800"}
 
 
 class Toolbar(QWidget):
@@ -62,7 +63,7 @@ class Toolbar(QWidget):
     ) -> None:
         super().__init__(
             None,
-            Qt.WindowType.Tool
+            Qt.WindowType.Window
             | Qt.WindowType.FramelessWindowHint
             | Qt.WindowType.WindowStaysOnTopHint
             | Qt.WindowType.WindowDoesNotAcceptFocus,
@@ -99,6 +100,7 @@ class Toolbar(QWidget):
         self._timer.timeout.connect(self.tick)
 
     def start(self) -> None:
+        self.clicker.show_in_taskbar(int(self.winId()))
         self.show()
         self._timer.start()
 
@@ -216,7 +218,7 @@ class Toolbar(QWidget):
 
     def open_setup(self) -> None:
         if self._setup is None:
-            self._setup = SetupDialog(self.settings)
+            self._setup = SetupDialog(self.settings, self.clicker.privileged)
             self._setup.finished.connect(self._setup_done)
         self._setup.show()
         self._setup.raise_()
@@ -271,6 +273,13 @@ class Toolbar(QWidget):
         if y < area.top():
             y = bar.bottom() + 9
         window.move(x, y)
+
+    def changeEvent(self, event) -> None:  # noqa: N802
+        # A click on the taskbar button minimises. ON/OFF must never go away,
+        # so come straight back - after Qt has finished with this event.
+        if event.type() == QEvent.Type.WindowStateChange and self.isMinimized():
+            QTimer.singleShot(0, self.showNormal)
+        super().changeEvent(event)
 
     def closeEvent(self, event) -> None:  # noqa: N802 - Qt's name
         self._timer.stop()
@@ -414,12 +423,13 @@ class Toolbar(QWidget):
             painter.drawRect(face.adjusted(1, 1, -1, -1))
 
         icon = QRectF(rect.x(), rect.y() + 5 * scale, rect.width(), 25 * scale)
-        if name in GLYPHS:
+        if name == ONOFF:
+            self._paint_power(painter, icon.center(), scale, POWER_COLOURS[self.state])
+        elif name in GLYPHS:
             font = QFont("Segoe MDL2 Assets")
             font.setPixelSize(round(21 * scale))
             painter.setFont(font)
             colour = {
-                ONOFF: POWER_COLOURS[self.state],
                 CONFIRM: POWER_COLOURS[ON],
                 EXIT: "#c00000",
             }.get(name, "#303030")
@@ -435,6 +445,21 @@ class Toolbar(QWidget):
         painter.setPen(QColor("#202020"))
         label = QRectF(rect.x(), rect.y() + 32 * scale, rect.width(), 13 * scale)
         painter.drawText(label, Qt.AlignmentFlag.AlignCenter, name)
+
+    @staticmethod
+    def _paint_power(painter: QPainter, centre: QPointF, scale: float, colour: str) -> None:
+        """Drawn, because the font's is too thin for its colour to carry."""
+        painter.save()
+        painter.translate(centre)
+        painter.scale(scale, scale)
+        pen = QPen(QColor(colour), 4.4)
+        pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+        painter.setPen(pen)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        # Qt counts sixteenths of a degree, anticlockwise from three o'clock.
+        painter.drawArc(QRectF(-9, -7.5, 18, 18), 135 * 16, 270 * 16)
+        painter.drawLine(QPointF(0, -10), QPointF(0, -1))
+        painter.restore()
 
     @staticmethod
     def _paint_arrows(painter: QPainter, name: str, centre: QPointF, scale: float) -> None:
@@ -459,7 +484,7 @@ class Toolbar(QWidget):
 
 
 class SetupDialog(QDialog):
-    def __init__(self, settings: Settings) -> None:
+    def __init__(self, settings: Settings, privileged: bool) -> None:
         super().__init__(None, Qt.WindowType.WindowStaysOnTopHint)
         self.setWindowTitle("AccessClick Setup")
         self.setMinimumWidth(380)
@@ -488,6 +513,14 @@ class SetupDialog(QDialog):
         form.addRow("Toolbar size", self.size_box)
         layout = QVBoxLayout(self)
         layout.setSpacing(14)
+        if not privileged:
+            note = QLabel(
+                "AccessClick is not running as administrator, so on-screen "
+                "keyboards and some other windows will ignore its clicks."
+            )
+            note.setWordWrap(True)
+            note.setStyleSheet("background: #ffe9b0; color: #302000; padding: 8px;")
+            layout.addWidget(note)
         layout.addWidget(self.click_time)
         layout.addWidget(self.threshold)
         layout.addLayout(form)

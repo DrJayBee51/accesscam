@@ -26,6 +26,27 @@ Then, with [Inno Setup 6](https://jrsoftware.org/isdl.php) installed:
 `C:\Program Files (x86)\Inno Setup 6\` instead.) That produces
 `dist\installer\AccessCam-Setup-<version>.exe`.
 
+## AccessClick
+
+AccessClick has its own build and its own installer, and AccessCam's installer
+carries that one whole, behind an unticked "Also install AccessClick" task. So
+**build AccessClick first**, or AccessCam.iss will not compile:
+
+```powershell
+pyinstaller packaging\accessclick.spec --noconfirm
+dist\AccessClick\AccessClick.exe --dry-run    # shows the toolbar, cannot click
+ISCC.exe packaging\AccessClick.iss
+ISCC.exe packaging\AccessCam.iss
+```
+
+Embedding costs a second copy of Qt, about 34 MB. It buys one installed
+AccessClick however it arrived, with one uninstaller, so removing AccessCam does
+not take away someone's means of clicking. Installing both with administrator
+rights asks twice, once for each startup task.
+
+Setup refuses to run while AccessClick is open (`AppMutex`). The startup-task
+code both installers use is in `logon-task.iss`.
+
 ## What the installer does, briefly
 
 Per-user install (`{autopf}` under `PrivilegesRequired=lowest`), so installing
