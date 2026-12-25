@@ -374,6 +374,19 @@ def test_reverting_restores_the_camera_and_the_boxes(
     assert not window.start_minimised_box.isChecked() and not window.config.start_minimized
 
 
+def test_opening_accessclick_is_saved_and_reverted(window):
+    from accesscam.config import Config
+
+    assert not window.accessclick_box.isEnabled()  # Not installed, in the fixture.
+    window.accessclick_box.setChecked(True)
+    window._save()
+    assert Config.load(window.config_file).open_accessclick
+
+    window.accessclick_box.setChecked(False)
+    window._revert()
+    assert window.accessclick_box.isChecked() and window.config.open_accessclick
+
+
 @pytest.mark.parametrize("from_tray", [True, False])
 def test_start_minimised_saves_nothing_else(window, qt_app, tmp_path, monkeypatch, from_tray):
     from PySide6.QtWidgets import QSystemTrayIcon

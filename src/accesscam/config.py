@@ -116,6 +116,8 @@ class Config:
     # just installed this needs to see the preview to aim the camera, and a
     # first run with no window at all looks like nothing happened.
     start_minimized: bool = False
+    # Open AccessClick too, where it is installed.
+    open_accessclick: bool = False
 
     def roi(self) -> tuple[int, int, int, int]:
         """The (x, y, w, h) region searched, always a real box.

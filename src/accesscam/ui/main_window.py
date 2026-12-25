@@ -47,7 +47,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from accesscam import __version__, single_instance, startup
+from accesscam import __version__, click_app, single_instance, startup
 from accesscam.config import Config, config_path
 from accesscam.engine import Engine
 from accesscam.health import Health
@@ -781,6 +781,14 @@ class MainWindow(QMainWindow):
         self.start_minimised_box.setChecked(self.config.start_minimized)
         self.start_minimised_box.toggled.connect(self._on_start_minimised)
 
+        self.accessclick_box = QCheckBox("Open AccessClick too")
+        self.accessclick_box.setChecked(self.config.open_accessclick)
+        self.accessclick_box.toggled.connect(self._on_open_accessclick)
+        accessclick_note = hint("AccessClick is not installed on this PC.")
+        accessclick_installed = click_app.installed() is not None
+        self.accessclick_box.setEnabled(accessclick_installed)
+        accessclick_note.setVisible(not accessclick_installed)
+
         # One query, not three: each of these would otherwise spawn its own
         # schtasks every time the window opens.
         logon = startup.state()
@@ -843,6 +851,7 @@ class MainWindow(QMainWindow):
             [
                 heading("Starting up"),
                 self.start_minimised_box,
+                _rows(self.accessclick_box, accessclick_note),
                 _rows(logon_row, self.logon_note),
                 heading("Closing"),
                 hint(
@@ -1096,6 +1105,9 @@ class MainWindow(QMainWindow):
         if self.tray is not None:
             self.tray.minimised_action.setChecked(checked)
 
+    def _on_open_accessclick(self, checked: bool) -> None:
+        self.config.open_accessclick = checked
+
     def _refresh_logon_note(self, logon: startup.State | None = None) -> None:
         """Say what is actually registered, not what the checkbox implies.
 
@@ -1187,6 +1199,7 @@ class MainWindow(QMainWindow):
             self._switch_camera(saved_camera)
         self.yield_box.setChecked(self.config.yield_to_mouse)
         self.start_minimised_box.setChecked(self.config.start_minimized)
+        self.accessclick_box.setChecked(self.config.open_accessclick)
         self._load_into_controls()
         self.engine.apply(self.config)
         self.statusBar().showMessage("Reverted to the saved settings", 4000)
@@ -1430,6 +1443,8 @@ def launch(
 
     engine.start()
     log.info("running")
+    if config.open_accessclick and not dry_run:
+        click_app.start()
     try:
         return app.exec()
     finally:

@@ -101,6 +101,11 @@ def window(qt_app, monkeypatch, tmp_path):
         startup, "state", lambda: startup.State(supported=True, enabled=False, stale=False)
     )
 
+    # Likewise whether AccessClick happens to be installed here.
+    from accesscam import click_app
+
+    monkeypatch.setattr(click_app, "installed", lambda: None)
+
     from accesscam.config import Config
     from accesscam.engine import Engine
     from accesscam.mouse import CursorController

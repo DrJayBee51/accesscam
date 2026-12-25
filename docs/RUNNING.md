@@ -326,6 +326,9 @@ stray click on a title bar is a worse outcome than a window you have to reopen.
 Quit is in the tray menu, along with **Start minimised**, which opens straight
 to the tray on the next run.
 
+**Open AccessClick too**, on the Application tab, starts the installed AccessClick
+whenever AccessCam opens. If it is already running, nothing happens.
+
 Settings are not saved until you press **Save settings**. **Revert to saved**
 puts back whatever is in the file, which is the way out of a session of tuning
 that went nowhere.
