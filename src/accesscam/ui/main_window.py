@@ -356,9 +356,7 @@ class MainWindow(QMainWindow):
         self.quit_requested = True
         QApplication.quit()
 
-    def _scrolling(
-        self, widgets: list[QWidget], card: bool = False, footer: QWidget | None = None
-    ) -> QScrollArea:
+    def _scrolling(self, widgets: list[QWidget], card: bool = False) -> QScrollArea:
         inner = QFrame()
         if card:
             inner.setObjectName("card")
@@ -373,8 +371,6 @@ class MainWindow(QMainWindow):
         # this the extra space would be shared out between the controls and
         # space them apart instead.
         column.addStretch(1)
-        if footer is not None:
-            column.addWidget(footer)
 
         area = QScrollArea()
         area.setWidgetResizable(True)
@@ -407,7 +403,6 @@ class MainWindow(QMainWindow):
         # the middle of the controls rather than clinging to the camera row.
         preview_layout.addStretch(1)
         preview_layout.addWidget(self.preview, 0, Qt.AlignmentFlag.AlignHCenter)
-        preview_layout.addStretch(1)
 
         # Fixed-width values in a monospace font, so nothing shifts sideways
         # as the numbers change from frame to frame.
@@ -426,6 +421,8 @@ class MainWindow(QMainWindow):
             self._marker_values.append(value)
         readout.addStretch(1)
         self._show_marker(None)
+        preview_layout.addLayout(readout)
+        preview_layout.addStretch(1)
 
         controls = self._scrolling(
             [
@@ -464,7 +461,6 @@ class MainWindow(QMainWindow):
                 ),
             ],
             card=True,
-            footer=_rows(readout),
         )
         page = QWidget()
         row = QHBoxLayout(page)
@@ -1245,7 +1241,7 @@ class MainWindow(QMainWindow):
                 self.curve.set_live_speed(self._speed if status.tracking else None)
 
     def _show_marker(self, marker: TrackResult | None) -> None:
-        """Brightness, area and roundness of the tracked blob, below its settings."""
+        """Brightness, area and roundness of the tracked blob, under the preview."""
         if marker is None or not marker.found:
             texts = ("—", "— px", "—")
         else:
