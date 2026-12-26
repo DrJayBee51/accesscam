@@ -407,7 +407,7 @@ class MainWindow(QMainWindow):
         # Fixed-width values in a monospace font, so nothing shifts sideways
         # as the numbers change from frame to frame.
         readout = QHBoxLayout()
-        readout.setSpacing(6)
+        readout.setSpacing(4)
         readout.addStretch(1)
         self._marker_values: list[QLabel] = []
         for name in ("Brightness", "Area", "Roundness"):
@@ -417,9 +417,9 @@ class MainWindow(QMainWindow):
             value.setObjectName("tunerValue")
             readout.addWidget(label)
             readout.addWidget(value)
-            readout.addSpacing(18)
+            # Shared out, not fixed: on a small screen the preview is narrow.
+            readout.addStretch(1)
             self._marker_values.append(value)
-        readout.addStretch(1)
         self._show_marker(None)
         preview_layout.addLayout(readout)
         preview_layout.addStretch(1)
