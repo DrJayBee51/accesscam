@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import math
 from collections import deque
-from dataclasses import asdict, dataclass, fields
+from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
 
 LEFT = "LEFT"
@@ -27,6 +27,9 @@ CLICK_TYPES = {
     RIGHT_DRAG: ("right", 0),
     MIDDLE_DRAG: ("middle", 0),
 }
+
+# Not on the SmartNav's toolbar, and left off this one until Setup adds them.
+EXTRA_TYPES = {MIDDLE: "Middle click", RIGHT_DRAG: "Right drag", MIDDLE_DRAG: "Middle drag"}
 
 SIZES = {"Small": 1.0, "Medium": 1.5, "Large": 2.0}
 
@@ -125,6 +128,7 @@ class Settings:
     # After a click, the threshold has to be crossed within this long before the
     # next one. Smaller demands a quicker move. Only in the file.
     rearm_seconds: float = 0.1
+    extra_types: list[str] = field(default_factory=list)
     # Top-left of ON/OFF in Qt desktop coordinates. None: bottom left.
     x: int | None = None
     y: int | None = None
@@ -137,6 +141,11 @@ class Settings:
         self.rearm_seconds = min(max(float(self.rearm_seconds), 0.05), 1.0)
         if self.size not in SIZES:
             self.size = "Small"
+        self.extra_types = [name for name in EXTRA_TYPES if name in self.extra_types]
+
+    def click_types(self) -> list[str]:
+        """The click types on the toolbar, in order."""
+        return [n for n in CLICK_TYPES if n not in EXTRA_TYPES or n in self.extra_types]
 
     @classmethod
     def load(cls, path: Path) -> Settings:

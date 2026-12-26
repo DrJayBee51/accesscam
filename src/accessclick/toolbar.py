@@ -25,6 +25,7 @@ from accessclick.dwell import (
     CLICK_TYPES,
     DOUBLE,
     DRAG,
+    EXTRA_TYPES,
     LEFT,
     MIDDLE,
     MIDDLE_DRAG,
@@ -37,7 +38,6 @@ from accessclick.dwell import (
 )
 
 ONOFF, CONFIRM, SETUP, EXIT, MOVE = "ON/OFF", "CONFIRM", "SETUP", "EXIT", "MOVE"
-BUTTONS = (ONOFF, *CLICK_TYPES, SETUP, EXIT, MOVE)
 
 # Small is exactly the height of the Windows 11 taskbar, like the SmartNav's.
 CELL_W, CELL_H = 40, 48
@@ -47,7 +47,7 @@ POLL_MS = 10
 ON_TOP_SECONDS = 0.25
 
 # Segoe MDL2 Assets, present on Windows 10 and 11.
-GLYPHS = {CONFIRM: "\ue73e", SETUP: "\ue713", EXIT: "\ue711", MOVE: "\ue7c2"}
+GLYPHS = {SETUP: "\ue713", MOVE: "\ue7c2"}
 OFF, WAITING, ON = "off", "waiting", "on"
 POWER_COLOURS = {OFF: "#d80000", WAITING: "#f08c00", ON: "#22a800"}
 
@@ -227,6 +227,11 @@ class Toolbar(QWidget):
         dialog, self._setup = self._setup, None
         if result == QDialog.DialogCode.Accepted:
             dialog.apply(self.settings)
+            shown = self.settings.click_types()
+            if self.selection.permanent not in shown:
+                self.selection.permanent = LEFT
+            if self.selection.once not in shown:
+                self.selection.once = None
             self._save(self.settings)
             self._arrange()
         dialog.deleteLater()
@@ -337,9 +342,13 @@ class Toolbar(QWidget):
 
     # -- layout ------------------------------------------------------------
 
+    def _buttons(self) -> list[str]:
+        """Everything on the open bar, from ON/OFF outwards."""
+        return [ONOFF, *self.settings.click_types(), SETUP, EXIT, MOVE]
+
     def _slots(self) -> dict[str, int]:
         if self.state == ON:
-            return {name: slot for slot, name in enumerate(BUTTONS)}
+            return {name: slot for slot, name in enumerate(self._buttons())}
         if self.state == WAITING:
             return {ONOFF: 0, CONFIRM: CONFIRM_SLOT}
         return {ONOFF: 0}
@@ -396,7 +405,8 @@ class Toolbar(QWidget):
             x, y = self._clamp(QPoint(s.x, s.y), screen)
 
         # Open away from the screen edge, whichever side has the room.
-        self._leftward = x + w * len(BUTTONS) > area.right() + 1 and x + w // 2 > area.center().x()
+        full = w * len(self._buttons())
+        self._leftward = x + full > area.right() + 1 and x + w // 2 > area.center().x()
         width = w * (max(self._slots().values()) + 1)
         self._wanted = QRect(x + w - width if self._leftward else x, y, width, h)
         self.setGeometry(self._wanted)
@@ -425,15 +435,17 @@ class Toolbar(QWidget):
         icon = QRectF(rect.x(), rect.y() + 5 * scale, rect.width(), 25 * scale)
         if name == ONOFF:
             self._paint_power(painter, icon.center(), scale, POWER_COLOURS[self.state])
+        elif name == CONFIRM:
+            tick = [(-9, 0.5), (-3, 6.5), (9, -6.5)]
+            self._paint_strokes(painter, icon.center(), scale, POWER_COLOURS[ON], tick)
+        elif name == EXIT:
+            for stroke in ([(-7, -7), (7, 7)], [(-7, 7), (7, -7)]):
+                self._paint_strokes(painter, icon.center(), scale, "#d80000", stroke)
         elif name in GLYPHS:
             font = QFont("Segoe MDL2 Assets")
             font.setPixelSize(round(21 * scale))
             painter.setFont(font)
-            colour = {
-                CONFIRM: POWER_COLOURS[ON],
-                EXIT: "#c00000",
-            }.get(name, "#303030")
-            painter.setPen(QColor(colour))
+            painter.setPen(QColor("#303030"))
             painter.drawText(icon, Qt.AlignmentFlag.AlignCenter, GLYPHS[name])
         else:
             self._paint_arrows(painter, name, icon.center(), scale)
@@ -446,15 +458,31 @@ class Toolbar(QWidget):
         label = QRectF(rect.x(), rect.y() + 32 * scale, rect.width(), 13 * scale)
         painter.drawText(label, Qt.AlignmentFlag.AlignCenter, name)
 
+    # The coloured icons are drawn, because the font's are too thin for the
+    # colour to carry.
+
     @staticmethod
-    def _paint_power(painter: QPainter, centre: QPointF, scale: float, colour: str) -> None:
-        """Drawn, because the font's is too thin for its colour to carry."""
+    def _bold_pen(colour: str) -> QPen:
+        pen = QPen(QColor(colour), 4.4)
+        pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+        pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+        return pen
+
+    @classmethod
+    def _paint_strokes(cls, painter: QPainter, centre: QPointF, scale, colour, points) -> None:
         painter.save()
         painter.translate(centre)
         painter.scale(scale, scale)
-        pen = QPen(QColor(colour), 4.4)
-        pen.setCapStyle(Qt.PenCapStyle.RoundCap)
-        painter.setPen(pen)
+        painter.setPen(cls._bold_pen(colour))
+        painter.drawPolyline([QPointF(x, y) for x, y in points])
+        painter.restore()
+
+    @classmethod
+    def _paint_power(cls, painter: QPainter, centre: QPointF, scale: float, colour: str) -> None:
+        painter.save()
+        painter.translate(centre)
+        painter.scale(scale, scale)
+        painter.setPen(cls._bold_pen(colour))
         painter.setBrush(Qt.BrushStyle.NoBrush)
         # Qt counts sixteenths of a degree, anticlockwise from three o'clock.
         painter.drawArc(QRectF(-9, -7.5, 18, 18), 135 * 16, 270 * 16)
@@ -500,6 +528,12 @@ class SetupDialog(QDialog):
         self.sound.setChecked(settings.click_sound)
         self.confirm = QCheckBox("Require a second dwell, on CONFIRM, to turn on")
         self.confirm.setChecked(settings.confirm_open)
+        self.extras = {name: QCheckBox(text) for name, text in EXTRA_TYPES.items()}
+        extras = QVBoxLayout()
+        extras.setSpacing(10)
+        for name, box in self.extras.items():
+            box.setChecked(name in settings.extra_types)
+            extras.addWidget(box)
 
         buttons = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
@@ -510,7 +544,9 @@ class SetupDialog(QDialog):
             button.setMinimumSize(100, 40)
 
         form = QFormLayout()
+        form.setVerticalSpacing(14)
         form.addRow("Toolbar size", self.size_box)
+        form.addRow("Extra buttons", extras)
         layout = QVBoxLayout(self)
         layout.setSpacing(14)
         if not privileged:
@@ -534,3 +570,4 @@ class SetupDialog(QDialog):
         settings.size = self.size_box.currentText()
         settings.click_sound = self.sound.isChecked()
         settings.confirm_open = self.confirm.isChecked()
+        settings.extra_types = [name for name, box in self.extras.items() if box.isChecked()]

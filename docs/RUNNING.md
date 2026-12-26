@@ -681,6 +681,8 @@ be elevated for the same reason AccessCam does (step 5).
   CONFIRM, so a stray light moving the cursor cannot turn clicking on.
 - **A click type** dwelled on once applies to the next action (dashed outline);
   dwelled on twice, it stays.
+- **Middle click, right drag and middle drag** are left off the toolbar to keep
+  it short. Tick the ones you want under Extra buttons in SETUP.
 - **Drags** press on one dwell and release on the next. To move the toolbar,
   choose DRAG and drag MOVE.
 - **After a click**, the cursor must cover the movement threshold within

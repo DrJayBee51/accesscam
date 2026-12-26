@@ -10,7 +10,17 @@ from PySide6.QtWidgets import QMessageBox
 from accesscam import startup as cam_startup
 from accessclick import startup
 from accessclick import toolbar as tb
-from accessclick.dwell import DOUBLE, DRAG, LEFT, MIDDLE_DRAG, RIGHT, DwellDetector, Settings
+from accessclick.dwell import (
+    DOUBLE,
+    DRAG,
+    EXTRA_TYPES,
+    LEFT,
+    MIDDLE,
+    MIDDLE_DRAG,
+    RIGHT,
+    DwellDetector,
+    Settings,
+)
 
 
 class FakeClicker:
@@ -196,7 +206,7 @@ def test_one_dwell_selects_once_and_two_select_permanently(rig):
 
 
 def test_a_drag_presses_then_releases_and_counts_as_one_action(rig):
-    r = rig()
+    r = rig(extra_types=[MIDDLE_DRAG])
     r.dwell_on(tb.ONOFF)
     r.dwell_on(MIDDLE_DRAG)
     r.dwell(600, 300)
@@ -320,7 +330,7 @@ def test_move_is_only_a_handle(rig):
 
 @pytest.mark.parametrize(
     ("by", "ends_at"),
-    [((50, 70), (50, 70)), ((-300, 70), (0, 70))],  # The second drops ON/OFF off-screen.
+    [((50, 70), (50, 70)), ((-250, 70), (0, 70))],  # The second drops ON/OFF off-screen.
 )
 def test_dragging_the_handle_moves_and_saves(rig, by, ends_at):
     r = rig()
@@ -355,12 +365,35 @@ def test_setup_applies_on_ok_only(rig):
     assert len(r.saved) == 1
 
 
+def test_extra_buttons_come_and_go_from_setup(rig):
+    r = rig()
+    r.dwell_on(tb.ONOFF)
+    assert not set(EXTRA_TYPES) & set(r.bar._rects())
+    short = r.bar.width()
+
+    def tick(on):
+        r.bar.open_setup()
+        r.bar._setup.extras[MIDDLE].setChecked(on)
+        r.bar._setup.accept()
+
+    tick(True)
+    assert r.bar.width() == short + r.bar._cell()[0]
+    r.dwell_on(MIDDLE)
+    r.dwell_on(MIDDLE, offset=8)
+    r.dwell(600, 300)
+    assert r.mouse.events == [("click", "middle", 1)]
+
+    tick(False)  # In use when it goes: back to left, not stuck on a hidden type.
+    assert r.bar.width() == short
+    assert r.bar.selection.current == LEFT
+
+
 def test_settings_survive_a_round_trip_and_a_damaged_file(tmp_path):
     path = tmp_path / "s.json"
     Settings(click_seconds=0.1, x=5, y=6).save(path)
     assert Settings.load(path) == Settings(click_seconds=0.1, x=5, y=6)
-    path.write_text('{"click_seconds": 0, "size": "Vast"}')
-    assert Settings.load(path) == Settings(click_seconds=0.1)
+    path.write_text('{"click_seconds": 0, "size": "Vast", "extra_types": ["R DRAG", "?"]}')
+    assert Settings.load(path) == Settings(click_seconds=0.1, extra_types=["R DRAG"])
     path.write_text("[nonsense")
     assert Settings.load(path) == Settings()
 
