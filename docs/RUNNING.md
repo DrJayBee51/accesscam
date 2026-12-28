@@ -680,14 +680,17 @@ be elevated for the same reason AccessCam does (step 5).
 - **ON/OFF** toggles with one dwell. Setup can require a second dwell, on
   CONFIRM, so a stray light moving the cursor cannot turn clicking on.
 - **A click type** dwelled on once applies to the next action (dashed outline);
-  dwelled on twice, it stays.
+  dwelled on twice, it stays. Move off the button and back
+  between the two.
 - **Middle click, right drag and middle drag** are left off the toolbar to keep
   it short. Tick the ones you want under Extra buttons in SETUP.
 - **Drags** press on one dwell and release on the next. To move the toolbar,
   choose DRAG and drag MOVE.
-- **After a click**, the cursor must cover the movement threshold within
-  `rearm_seconds` (0.1) before it can click again, so creeping never clicks. A
-  larger threshold therefore also demands a faster move.
+- **After a click**, the cursor must get as far away as "Move away after a
+  click" in SETUP (20 px) before it can click again. Raise it if one dwell
+  clicks twice, which is likelier the further you sit from the camera. It must
+  also be moving: covering the movement threshold within `rearm_seconds` (0.1),
+  so creeping never clicks.
 
 Settings are in `%APPDATA%\AccessCam\accessclick.json`, beside
 `accessclick.log`. `rearm_seconds` and `confirm_seconds` are only in the file;

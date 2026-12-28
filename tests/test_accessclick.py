@@ -160,6 +160,34 @@ def test_creeping_away_does_not_click_but_a_quick_move_does(rig):
     assert r.mouse.events == [("click", "left", 1)] * 2
 
 
+def test_a_quick_wobble_after_a_click_does_not_click_again(rig):
+    def wobble(r):
+        r.dwell_on(tb.ONOFF)
+        r.dwell(300, 300)
+        for x in (312, 290, 315, 300) * 5:  # Each held long enough to click.
+            r.mouse.pos = (x, 300)
+            r.bar.tick()
+            r.wait(0.11)
+        return r
+
+    r = wobble(rig(click_seconds=0.1))
+    assert r.mouse.events == [("click", "left", 1)]
+    r.dwell(325, 300)  # Clear of it: the next target clicks as before.
+    assert r.mouse.events == [("click", "left", 1)] * 2
+
+    # The same wobble does get through a shorter distance.
+    assert len(wobble(rig(click_seconds=0.1, rearm_distance=10)).mouse.events) > 1
+
+
+def test_a_short_drag_does_not_need_the_after_click_distance(rig):
+    r = rig()
+    r.dwell_on(tb.ONOFF)
+    r.dwell_on(DRAG)
+    r.dwell(300, 300)
+    r.dwell(308, 300)
+    assert r.mouse.events == [("press", "left"), ("release", "left")]
+
+
 def test_a_slow_drag_still_ends_by_stopping(rig):
     r = rig()
     r.dwell_on(tb.ONOFF)
@@ -192,8 +220,8 @@ def test_one_dwell_selects_once_and_two_select_permanently(rig):
     r.dwell(650, 300)
     assert r.mouse.events == [("click", "right", 1), ("click", "left", 1)]
 
-    r.dwell_on(DOUBLE)
-    r.dwell_on(DOUBLE, offset=8)
+    r.dwell_on(DOUBLE, offset=-11)
+    r.dwell_on(DOUBLE, offset=11)
     r.dwell_on(RIGHT)
     r.mouse.events.clear()
     for x in (600, 650, 700):
@@ -358,10 +386,12 @@ def test_setup_applies_on_ok_only(rig):
     for accept in (False, True):
         r.bar.open_setup()
         r.bar._setup.click_time.set_value(1.2)
+        r.bar._setup.rearm.set_value(25)
         r.bar._setup.confirm.setChecked(True)
         r.bar._setup.accept() if accept else r.bar._setup.reject()
         assert r.bar.settings.confirm_open is accept
     assert r.bar.settings.click_seconds == 1.2
+    assert r.bar.settings.rearm_distance == 25
     assert len(r.saved) == 1
 
 
@@ -378,8 +408,8 @@ def test_extra_buttons_come_and_go_from_setup(rig):
 
     tick(True)
     assert r.bar.width() == short + r.bar._cell()[0]
-    r.dwell_on(MIDDLE)
-    r.dwell_on(MIDDLE, offset=8)
+    r.dwell_on(MIDDLE, offset=-11)
+    r.dwell_on(MIDDLE, offset=11)
     r.dwell(600, 300)
     assert r.mouse.events == [("click", "middle", 1)]
 

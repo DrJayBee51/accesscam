@@ -42,8 +42,10 @@ class DwellDetector:
     - Armed, waiting for a pause: movement is measured from where the pause
       began, so slow drift adds up to leaving and restarts the timer.
     - Spent, after a dwell: the cursor has to get clear of where the dwell
-      happened *and* do it quickly. Creeping away does not count, as with the
-      SmartNav, so a sagging head does not click its way across the screen.
+      happened *and* be moving quickly. Creeping away does not count, as with
+      the SmartNav, so a sagging head does not click its way across the screen.
+      Clear is further than the pause allows, because a marker seen from far
+      away wobbles further than that on its own.
     """
 
     def __init__(self) -> None:
@@ -59,11 +61,13 @@ class DwellDetector:
         seconds: float,
         threshold: float,
         window: float = 0.0,
+        clear: float = 0.0,
     ) -> bool:
         """Take one cursor sample; True when it completes a dwell.
 
         `window` is how long the cursor has to cover `threshold` after a dwell.
-        Zero accepts any speed.
+        Zero accepts any speed. `clear` is how far it must get from that dwell,
+        and never less than `threshold`.
         """
         if self._anchor is None:
             self.disarm(pos)
@@ -73,7 +77,8 @@ class DwellDetector:
         while len(self._recent) > 1 and now - self._recent[0][0] > window:
             self._recent.popleft()
 
-        away = math.dist(pos, self._anchor) > threshold
+        limit = threshold if self._armed else max(threshold, clear)
+        away = math.dist(pos, self._anchor) > limit
         if away and not self._armed and window:
             away = any(math.dist(pos, p) > threshold for _, p in self._recent)
         self._recent.append((now, pos))
@@ -121,6 +126,7 @@ class Selection:
 class Settings:
     click_seconds: float = 0.5
     threshold: float = 5
+    rearm_distance: float = 20  # How far from a click before the next one.
     size: str = "Small"
     click_sound: bool = True
     confirm_open: bool = False
@@ -137,6 +143,7 @@ class Settings:
         # The file is hand-editable, and a zero dwell would click continuously.
         self.click_seconds = min(max(float(self.click_seconds), 0.1), 2.0)
         self.threshold = min(max(float(self.threshold), 2), 20)
+        self.rearm_distance = min(max(float(self.rearm_distance), 10), 30)
         self.confirm_seconds = min(max(float(self.confirm_seconds), 1.0), 30.0)
         self.rearm_seconds = min(max(float(self.rearm_seconds), 0.05), 1.0)
         if self.size not in SIZES:

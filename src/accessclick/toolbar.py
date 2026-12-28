@@ -131,9 +131,9 @@ class Toolbar(QWidget):
         if self._ignored is not None and not self._ignored.contains(self._cursor()):
             self._ignored = None
         s = self.settings
-        # Mid-drag any speed will do, or a careful slow drag could never end.
-        window = s.rearm_seconds if self.held is None else 0.0
-        if self._detector.feed(pos, now, s.click_seconds, s.threshold, window):
+        # Mid-drag any speed and distance will do, or a careful one could never end.
+        window, clear = (s.rearm_seconds, s.rearm_distance) if self.held is None else (0.0, 0.0)
+        if self._detector.feed(pos, now, s.click_seconds, s.threshold, window, clear):
             try:
                 self._dwelled()
             except OSError as exc:
@@ -521,6 +521,8 @@ class SetupDialog(QDialog):
         self.click_time.set_value(settings.click_seconds)
         self.threshold = Tuner("Movement threshold", "threshold", 2, 20, 1, 0, " px")
         self.threshold.set_value(settings.threshold)
+        self.rearm = Tuner("Move away after a click", "rearm_distance", 10, 30, 1, 0, " px")
+        self.rearm.set_value(settings.rearm_distance)
         self.size_box = QComboBox()
         self.size_box.addItems(SIZES)
         self.size_box.setCurrentText(settings.size)
@@ -559,6 +561,7 @@ class SetupDialog(QDialog):
             layout.addWidget(note)
         layout.addWidget(self.click_time)
         layout.addWidget(self.threshold)
+        layout.addWidget(self.rearm)
         layout.addLayout(form)
         layout.addWidget(self.sound)
         layout.addWidget(self.confirm)
@@ -567,6 +570,7 @@ class SetupDialog(QDialog):
     def apply(self, settings: Settings) -> None:
         settings.click_seconds = round(self.click_time.value(), 1)
         settings.threshold = self.threshold.value()
+        settings.rearm_distance = self.rearm.value()
         settings.size = self.size_box.currentText()
         settings.click_sound = self.sound.isChecked()
         settings.confirm_open = self.confirm.isChecked()
